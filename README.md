@@ -51,3 +51,7 @@ node --test
 ```
 
 The repository workflow tests supported Node.js versions on Linux and Windows. The bundled power-sequencing examples are synthetic. The Tektronix examples are excerpts from a measured digital-driver waveform.
+
+## License
+
+RailTrace code is licensed under the [MIT License](LICENSE). The two Tektronix measurement CSV excerpts are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See their [attribution and extraction details](examples/scope-mdo3024/README.md#data-provenance).

@@ -47,3 +47,7 @@ CSV 需使用共同且严格递增的时间列，至少包含两个采样点。�
 | `2` | 参数、配置、CSV 或报告写入错误。 |
 
 运行 `node --test` 执行自动化测试。电源时序样例使用合成数据，Tektronix 样例截自实测的数字驱动器波形。
+
+## 许可
+
+RailTrace 代码采用 [MIT 许可证](LICENSE)。两份 Tektronix 实测 CSV 摘录采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。作者署名和数据处理见[样例来源](examples/scope-mdo3024/README.md#data-provenance)。
