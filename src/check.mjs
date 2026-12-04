@@ -10,7 +10,7 @@ function crossingTime(t0, t1, v0, v1, threshold) {
   return t0 + (t1 - t0) * fraction;
 }
 
-export function findEdge(timeMs, values, { edge, thresholdV, rearmThresholdV, holdMs }, evidenceEnd = timeMs.length) {
+function findEdgeOffset(timeMs, values, { edge, thresholdV, rearmThresholdV, holdMs }, evidenceEnd = timeMs.length) {
   const rising = edge === 'rising';
   const activates = rising ? value => value >= thresholdV : value => value <= thresholdV;
   const rearms = rearmThresholdV === undefined
@@ -37,12 +37,21 @@ export function findEdge(timeMs, values, { edge, thresholdV, rearmThresholdV, ho
   return null;
 }
 
-function checkRule(rule, edges) {
+export function findEdge(timeMs, values, signal, evidenceEnd) {
+  const origin = timeMs[0];
+  const elapsedMs = origin === 0 ? timeMs : timeMs.map(time => time - origin);
+  const offset = findEdgeOffset(elapsedMs, values, signal, evidenceEnd);
+  return offset === null ? null : origin + offset;
+}
+
+function checkRule(rule, edges, timeOriginMs) {
   const from = edges.get(rule.from);
   const to = edges.get(rule.to);
   const fromMs = from.eventMs;
   const toMs = to.eventMs;
-  const result = { ...rule, fromMs, toMs, deltaMs: null, status: 'fail' };
+  const fromOffsetMs = from.eventOffsetMs;
+  const toOffsetMs = to.eventOffsetMs;
+  const result = { ...rule, fromMs, toMs, fromOffsetMs, toOffsetMs, deltaMs: null, status: 'fail' };
   if (from.evidenceGap || to.evidenceGap) {
     return {
       ...result,
@@ -60,42 +69,48 @@ function checkRule(rule, edges) {
     };
   }
 
-  const deltaMs = toMs - fromMs;
-  const tolerance = timeTolerance(fromMs, toMs);
+  const deltaMs = toOffsetMs - fromOffsetMs;
+  const tolerance = timeTolerance(fromOffsetMs, toOffsetMs);
   if (rule.kind === 'order' && deltaMs <= tolerance) return { ...result, deltaMs, reason: 'out_of_order' };
   if (rule.kind === 'delay' && deltaMs < rule.minMs - tolerance) {
-    return { ...result, deltaMs, reason: 'too_early', limitMs: fromMs + rule.minMs };
+    const limitOffsetMs = fromOffsetMs + rule.minMs;
+    return { ...result, deltaMs, reason: 'too_early', limitMs: timeOriginMs + limitOffsetMs, limitOffsetMs };
   }
   if (rule.kind === 'delay' && rule.maxMs !== undefined && deltaMs > rule.maxMs + tolerance) {
-    return { ...result, deltaMs, reason: 'too_late', limitMs: fromMs + rule.maxMs };
+    const limitOffsetMs = fromOffsetMs + rule.maxMs;
+    return { ...result, deltaMs, reason: 'too_late', limitMs: timeOriginMs + limitOffsetMs, limitOffsetMs };
   }
   return { ...result, deltaMs, status: 'pass', reason: null };
 }
 
 export function analyze(file, capture, config) {
   const { timeMs, voltages } = capture;
+  const timeOriginMs = timeMs[0];
+  const elapsedMs = capture.elapsedMs ?? timeMs.map(time => time - timeOriginMs);
   const maxSampleGapMs = config.csv?.maxSampleGapMs;
   const sampleGaps = [];
   if (maxSampleGapMs !== undefined) {
-    for (let i = 1; i < timeMs.length; i++) {
-      const startMs = timeMs[i - 1];
-      const endMs = timeMs[i];
-      if (endMs - startMs > maxSampleGapMs + timeTolerance(startMs, endMs)) {
-        sampleGaps.push({ startMs, endMs, nextSample: i });
+    for (let i = 1; i < elapsedMs.length; i++) {
+      const startOffsetMs = elapsedMs[i - 1];
+      const endOffsetMs = elapsedMs[i];
+      if (endOffsetMs - startOffsetMs > maxSampleGapMs + timeTolerance(startOffsetMs, endOffsetMs)) {
+        sampleGaps.push({ startMs: timeMs[i - 1], endMs: timeMs[i], startOffsetMs, endOffsetMs, nextSample: i });
       }
     }
   }
   // A gap can hide an earlier qualifying edge, even with equal values at its endpoints.
   const firstGap = sampleGaps[0];
   const signals = config.signals.map((signal, index) => {
-    const eventMs = findEdge(timeMs, voltages[index], signal, firstGap?.nextSample);
-    return { ...signal, eventMs, ...(eventMs === null && firstGap ? { evidenceGap: firstGap } : {}) };
+    const eventOffsetMs = findEdgeOffset(elapsedMs, voltages[index], signal, firstGap?.nextSample);
+    const eventMs = eventOffsetMs === null ? null : timeOriginMs + eventOffsetMs;
+    return { ...signal, eventMs, eventOffsetMs, ...(eventOffsetMs === null && firstGap ? { evidenceGap: firstGap } : {}) };
   });
   const edges = new Map(signals.map(signal => [signal.id, signal]));
-  const rules = config.rules.map(rule => checkRule(rule, edges));
+  const rules = config.rules.map(rule => checkRule(rule, edges, timeOriginMs));
   const failures = rules.filter(rule => rule.status === 'fail').length;
   const insufficient = rules.filter(rule => rule.status === 'insufficient_evidence').length;
-  return { file, samples: timeMs.length, startMs: timeMs[0], endMs: timeMs.at(-1), maxSampleGapMs,
+  return { file, samples: timeMs.length, startMs: timeOriginMs, endMs: timeMs.at(-1), timeOriginMs,
+    durationMs: elapsedMs.at(-1), maxSampleGapMs,
     sampleGaps, signals, rules, failures, insufficient };
 }
 
@@ -105,7 +120,7 @@ export function formatMs(value) {
 
 export function describe(rule) {
   if (rule.reason === 'sample_gap') {
-    return `Insufficient evidence for ${rule.unconfirmed.join(', ')}: sample gap ${formatMs(rule.gap.startMs)} to ${formatMs(rule.gap.endMs)}`;
+    return `Insufficient evidence for ${rule.unconfirmed.join(', ')}: sample gap ${formatMs(rule.gap.startOffsetMs)} to ${formatMs(rule.gap.endOffsetMs)} from capture start`;
   }
   if (rule.reason === 'missing_edge') return `No qualifying edge for ${rule.missing.join(', ')}`;
   if (rule.reason === 'out_of_order') return `${rule.to} must follow ${rule.from} (Δ ${formatMs(rule.deltaMs)})`;

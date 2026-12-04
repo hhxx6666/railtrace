@@ -4,6 +4,8 @@ Run power-sequencing regression tests on CSV waveforms from an oscilloscope or a
 
 [简体中文](README.zh-CN.md) · MIT license · Node.js 22+
 
+Candidate `0.2.0-rc.1` can be run directly from a checkout or packaged with `npm pack`. Verify the CLI version with `node bin/railtrace.mjs --version`. [Changes and compatibility](CHANGELOG.md)
+
 ![The failing capture: the red line is the observed RESET_N release, the amber dashed line is the earliest allowed release](docs/screenshot.png)
 
 ## Try the examples
@@ -16,7 +18,7 @@ node bin/railtrace.mjs --config examples/sequence.json --html report.html --json
 
 Open `report.html` in a browser and select **Reset release window**. The failing example releases `RESET_N` about 0.731 ms after `VDD_1V8` crosses 1.62 V. The red line marks the observed release and the dashed amber line marks the earliest allowed release. Use the capture menu to compare it with the passing example.
 
-Try the [measured Tektronix captures](examples/scope-mdo3024/README.md) to compare rising and falling threshold crossings with real signal noise.
+Try the [measured Tektronix captures](examples/scope-mdo3024/README.md) to check rising and falling edges with real signal noise. The shared [rising-edge pair](examples/scope-mdo3024/README.md#compare-the-two-rising-captures) also works in TraceLab CSV.
 
 ## Configure a capture
 
@@ -40,6 +42,8 @@ Set the optional `csv.maxSampleGapMs` to the largest allowed interval between ad
 
 Each invocation uses one configuration for all its input captures. Pass `--json` for structured results and `--html` for an interactive artifact. The report paths are optional and their parent directories must exist.
 
+RailTrace interpolates and checks timing on an elapsed-millisecond axis starting at the first sample. The HTML plot and measurement table show elapsed time and list the original CSV origin separately. JSON schema 1 retains the absolute `startMs`, `endMs`, `eventMs`, `fromMs`, `toMs`, `limitMs`, and gap endpoint fields. For accurate comparisons at large timestamps, use `durationMs`, `deltaMs`, and fields ending in `OffsetMs`. Their origin is `timeOriginMs` (the first timestamp converted to milliseconds). The CSV samples must remain distinguishable at their input precision.
+
 | Exit code | Meaning |
 | --- | --- |
 | `0` | Every rule passed in every capture. |
@@ -54,4 +58,4 @@ The repository workflow tests supported Node.js versions on Linux and Windows. T
 
 ## License
 
-RailTrace code is licensed under the [MIT License](LICENSE). The two Tektronix measurement CSV excerpts are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See their [attribution and extraction details](examples/scope-mdo3024/README.md#data-provenance).
+RailTrace code is licensed under the [MIT License](LICENSE). The Tektronix measurement CSV excerpts are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See their [attribution and extraction details](examples/scope-mdo3024/README.md#data-provenance).

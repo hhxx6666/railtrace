@@ -81,7 +81,7 @@ test('handles metadata, units, quoted multiline columns, BOM, and time conversio
     rules: [{ id: 'order', kind: 'order', from: 'a', to: 'b' }],
   }));
   const input = '\uFEFFInstrument metadata\r\n"Time; usec";"Rail ""A""";"B\r\nprobe";other\r\nus;V;V;x\r\n-1e3;0;0;\r\n\r\n2.5E3;+2.;.5;data';
-  assert.deepEqual(readCapture(input, customized), { timeMs: [-1, 2.5], voltages: [[0, 2], [0, 0.5]] });
+  assert.deepEqual(readCapture(input, customized), { timeMs: [-1, 2.5], elapsedMs: [0, 3.5], voltages: [[0, 2], [0, 0.5]] });
 });
 
 test('rejects damaged rows and ambiguous or unusable columns', () => {
@@ -134,7 +134,7 @@ test('a 100 ms gap cannot establish a 5 ms hold or an earlier qualifying edge', 
   assert.equal(reference.signals[0].eventMs, null);
   assert.equal(reference.signals[1].eventMs, 0.5);
   assert.equal(reference.rules[0].status, 'insufficient_evidence');
-  assert.deepEqual(reference.rules[0].gap, { startMs: 1, endMs: 101, nextSample: 2 });
+  assert.deepEqual(reference.rules[0].gap, { startMs: 1, endMs: 101, startOffsetMs: 1, endOffsetMs: 101, nextSample: 2 });
   assert.equal(reference.failures, 0);
   assert.equal(reference.insufficient, 1);
 
@@ -178,6 +178,87 @@ test('matches the expected timing of the measured Tektronix rises and falls', ()
     const single = analyze(`${name}.csv`, capture, settings);
     assert.equal(single.rules[0].reason, 'missing_edge');
   }
+});
+
+test('large CSV time origins preserve ordering, inclusive delay, holds, and sample gaps', () => {
+  const step = 2 ** -12;
+  const settings = readConfig(JSON.stringify({
+    csv: { timeColumn: 't', timeUnit: 'ms', maxSampleGapMs: 2 * step },
+    signals: ['first', 'second', 'late'].map(id => ({ id, column: id, thresholdV: 1, holdMs: 3 * step })),
+    rules: [
+      { id: 'order', kind: 'order', from: 'first', to: 'second' },
+      { id: 'delay', kind: 'delay', from: 'first', to: 'second', minMs: 2 * step, maxMs: 2 * step },
+      { id: 'too early', kind: 'delay', from: 'first', to: 'second', minMs: 3 * step },
+      { id: 'unconfirmed hold', kind: 'order', from: 'second', to: 'late' },
+    ],
+  }));
+
+  const offsets = [0, 2, 4, 6, 8, 10, 16, 18].map(value => value * step);
+  const reference = 1760000000000;
+  const runs = [0, reference].map(origin => {
+    const rows = offsets.map((offset, i) =>
+      [origin + offset, i >= 1 ? 2 : 0, i >= 2 ? 2 : 0, i >= 5 ? 2 : 0].join(','));
+    const capture = readCapture(['t,first,second,late', ...rows].join('\n'), settings);
+    const result = analyze('capture.csv', capture, settings);
+    assert.deepEqual(capture.elapsedMs, offsets);
+    assert.equal(result.timeOriginMs, origin);
+    assert.equal(result.startMs, origin);
+    assert.equal(result.endMs, origin + offsets.at(-1));
+    assert.equal(result.durationMs, offsets.at(-1));
+    assert.deepEqual(result.signals.map(signal => signal.eventOffsetMs), [step, 3 * step, null]);
+    assert.deepEqual(result.signals.map(signal => signal.eventMs), [origin + step, origin + 3 * step, null]);
+    assert.deepEqual(result.rules.map(rule => [rule.status, rule.reason, rule.deltaMs]), [
+      ['pass', null, 2 * step],
+      ['pass', null, 2 * step],
+      ['fail', 'too_early', 2 * step],
+      ['insufficient_evidence', 'sample_gap', null],
+    ]);
+    assert.equal(result.rules[2].limitOffsetMs, 4 * step);
+    assert.equal(result.rules[2].limitMs, origin + 4 * step);
+    assert.deepEqual(result.sampleGaps, [{
+      startMs: origin + 10 * step, endMs: origin + 16 * step,
+      startOffsetMs: 10 * step, endOffsetMs: 16 * step, nextSample: 6,
+    }]);
+    return { capture, result };
+  });
+
+  const html = renderReport(runs);
+  const data = JSON.parse(/<script id="runs" type="application\/json">(.*?)<\/script>/s.exec(html)[1]);
+  assert.equal(data[1].timeOriginMs, reference);
+  assert.deepEqual(data[1].elapsedMs, offsets);
+  assert.match(html, /Time relative to first sample/);
+});
+
+test('converts relative source timestamps even when scaling the absolute values collapses an interval', () => {
+  const settings = readConfig(JSON.stringify({
+    csv: { timeColumn: 't', timeUnit: 's' },
+    signals: ['a', 'b'].map(id => ({ id, column: id, thresholdV: 1 })),
+    rules: [{ id: 'order', kind: 'order', from: 'a', to: 'b' }],
+  }));
+  // The first two adjacent binary64 seconds round to the same value when converted to absolute milliseconds.
+  const origin = 1800000000.000005;
+  const intervalS = 2 ** -22;
+  assert.equal(origin * 1000, (origin + intervalS) * 1000);
+  const rows = [
+    [origin, 0, 0], [origin + intervalS, 2, 0], [origin + 2 * intervalS, 2, 2],
+  ].map(row => row.join(','));
+  const capture = readCapture(['t,a,b', ...rows].join('\n'), settings);
+  const result = analyze('capture.csv', capture, settings);
+  assert.equal(result.rules[0].deltaMs, intervalS * 1000);
+  assert.equal(result.rules[0].status, 'pass');
+});
+
+test('checks both rising Tektronix captures with one illustrative threshold-delay rule', () => {
+  const settings = readConfig(fixture('scope-mdo3024/rising.json'));
+  const reports = ['rising.csv', 'rising-candidate.csv'].map(file =>
+    analyze(file, readCapture(fixture(`scope-mdo3024/${file}`), settings), settings));
+  const toNs = ms => Number((ms * 1e6).toFixed(7));
+  assert.deepEqual(reports.map(report => report.samples), [97, 97]);
+  assert.ok(reports.every(report => report.sampleGaps.length === 0));
+  assert.deepEqual(reports.map(report => {
+    const [rule] = report.rules;
+    return [rule.status, rule.reason, toNs(rule.deltaMs)];
+  }), [['pass', null, 5.6375], ['fail', 'too_early', 4.2666667]]);
 });
 
 test('serializes executable-looking labels only as report data', () => {

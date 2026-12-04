@@ -4,6 +4,8 @@
 
 [English](README.md) · MIT 许可证 · Node.js 22+
 
+候选版 `0.2.0-rc.1` 可直接从检出的仓库运行，也可用 `npm pack` 打包。用 `node bin/railtrace.mjs --version` 核对版本。[变更记录](CHANGELOG.md)
+
 ![失败的 capture：红线是实测的 RESET_N 释放时刻，琥珀虚线是允许的最早释放时刻](docs/screenshot.png)
 
 ## 运行样例
@@ -16,7 +18,7 @@ node bin/railtrace.mjs --config examples/sequence.json --html report.html --json
 
 用浏览器打开 `report.html`，选择失败样例中的 **Reset release window**。该样例在 `VDD_1V8` 跨过 1.62 V 后约 0.731 ms 释放 `RESET_N`，低于配置的 1 ms 下限。红线标出实际释放时刻，琥珀色虚线标出最早允许释放的时刻。
 
-可用 [Tektronix 实测波形](examples/scope-mdo3024/README.md) 验证存在测量噪声时的上升沿和下降沿检测。
+可用 [Tektronix 实测波形](examples/scope-mdo3024/README.md) 验证存在测量噪声时的上升沿和下降沿检测。[两份上升沿波形](examples/scope-mdo3024/README.md#compare-the-two-rising-captures)也可用 TraceLab CSV 做触发对齐对比。
 
 ## 配置你的波形
 
@@ -40,6 +42,8 @@ CSV 需使用共同且严格递增的时间列，至少包含两个采样点。�
 
 一个命令可为多份 CSV 应用同一套规则。按需用 `--json` 导出结构化结果，或用 `--html` 保存可交互报告。
 
+RailTrace 用相对首个采样点的毫秒值插值并判定时序。HTML 图表和测量表显示相对时间，并单独列出 CSV 的原始时间基准。JSON schema 1 保留原绝对字段 `startMs`、`endMs`、`eventMs`、`fromMs`、`toMs`、`limitMs` 和缺口两端的时间。时间戳较大时，可用 `durationMs`、`deltaMs` 和以 `OffsetMs` 结尾的字段做精确比较。`timeOriginMs` 是换算成毫秒的首个原始时间戳。输入精度须足以区分相邻采样点。
+
 | 退出码 | 含义 |
 | --- | --- |
 | `0` | 所有采集的全部规则通过。 |
@@ -50,4 +54,4 @@ CSV 需使用共同且严格递增的时间列，至少包含两个采样点。�
 
 ## 许可
 
-RailTrace 代码采用 [MIT 许可证](LICENSE)。两份 Tektronix 实测 CSV 摘录采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。作者署名和数据处理见[样例来源](examples/scope-mdo3024/README.md#data-provenance)。
+RailTrace 代码采用 [MIT 许可证](LICENSE)。Tektronix 实测 CSV 摘录采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。作者署名和数据处理见[样例来源](examples/scope-mdo3024/README.md#data-provenance)。

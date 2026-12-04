@@ -45,9 +45,9 @@ function* records(source, delimiter) {
 
 const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
-function readNumber(value, line, column, factor = 1) {
+function readNumber(value, line, column) {
   const clean = value.trim();
-  const result = Number(clean) * factor;
+  const result = Number(clean);
   if (!decimal.test(clean) || !Number.isFinite(result)) {
     throw new Error(`CSV line ${line}: "${column}" must contain a finite decimal number`);
   }
@@ -74,7 +74,10 @@ export function readCapture(source, config) {
   const timeIndex = findColumn(timeColumn);
   const signalColumns = config.signals.map(signal => findColumn(signal.column));
   const timeMs = [];
+  const elapsedMs = [];
   const voltages = config.signals.map(() => []);
+  let origin;
+  let previous;
   let skip = skipDataRows;
 
   for (const { line, fields } of rows) {
@@ -86,15 +89,27 @@ export function readCapture(source, config) {
     if (fields.length !== columns.length) {
       throw new Error(`CSV line ${line}: expected ${columns.length} fields, found ${fields.length}`);
     }
-    const time = readNumber(fields[timeIndex], line, timeColumn, timeFactor);
-    if (timeMs.length && time <= timeMs.at(-1)) throw new Error(`CSV line ${line}: time must increase strictly`);
-    timeMs.push(time);
+    const time = readNumber(fields[timeIndex], line, timeColumn);
+    const absolute = time * timeFactor;
+    if (!Number.isFinite(absolute)) {
+      throw new Error(`CSV line ${line}: "${timeColumn}" must contain a finite decimal number in milliseconds`);
+    }
+    origin ??= time;
+    // Subtract in the source unit before converting, so scaling cannot hide adjacent samples.
+    const sourceElapsed = time - origin;
+    const elapsed = Number.isFinite(sourceElapsed) ? sourceElapsed * timeFactor : absolute - timeMs[0];
+    if (elapsedMs.length && (time <= previous || elapsed <= elapsedMs.at(-1))) {
+      throw new Error(`CSV line ${line}: time must increase strictly`);
+    }
+    previous = time;
+    timeMs.push(absolute);
+    elapsedMs.push(elapsed);
     signalColumns.forEach((column, index) => {
       voltages[index].push(readNumber(fields[column], line, columns[column]));
     });
   }
 
   if (timeMs.length < 2) throw new Error('CSV must contain at least two samples');
-  if (!Number.isFinite(timeMs.at(-1) - timeMs[0])) throw new Error('CSV time span is too large');
-  return { timeMs, voltages };
+  if (!Number.isFinite(elapsedMs.at(-1))) throw new Error('CSV time span is too large');
+  return { timeMs, elapsedMs, voltages };
 }

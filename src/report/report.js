@@ -109,10 +109,10 @@ function draw() {
   label('ms', left - 10, bottom + 17, '#b6d0d3', 'right');
 
   for (const gap of run.sampleGaps) {
-    if (gap.endMs <= domain[0]) continue;
-    if (gap.startMs >= domain[1]) break;
-    const x1 = Math.max(left, locateX(gap.startMs));
-    const x2 = Math.min(right, locateX(gap.endMs));
+    if (gap.endOffsetMs <= domain[0]) continue;
+    if (gap.startOffsetMs >= domain[1]) break;
+    const x1 = Math.max(left, locateX(gap.startOffsetMs));
+    const x2 = Math.min(right, locateX(gap.endOffsetMs));
     if (x2 <= x1) continue;
     ctx.fillStyle = 'rgba(240, 192, 110, .14)';
     ctx.fillRect(x1, 17, x2 - x1, bottom - 17);
@@ -144,9 +144,9 @@ function draw() {
     }
     ctx.strokeStyle = color;
     ctx.lineWidth = 1.7;
-    waveform(run.timeMs, run.voltages[i], gapStarts, locateX, locateY, left, right);
-    if (signal.eventMs !== null) {
-      const edgeX = locateX(signal.eventMs);
+    waveform(run.elapsedMs, run.voltages[i], gapStarts, locateX, locateY, left, right);
+    if (signal.eventOffsetMs !== null) {
+      const edgeX = locateX(signal.eventOffsetMs);
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.moveTo(edgeX, thresholdY - 5);
@@ -170,11 +170,11 @@ function draw() {
 }
 
 function setDomain(center, span) {
-  const fullSpan = run.endMs - run.startMs;
+  const fullSpan = run.durationMs;
   const minSpan = Math.max(fullSpan / 1e6, Math.abs(center) * Number.EPSILON * 16);
   const duration = Math.min(fullSpan, Math.max(minSpan, span));
-  const start = Math.max(run.startMs, Math.min(run.endMs - duration, center - duration / 2));
-  domain = duration === fullSpan ? [run.startMs, run.endMs] : [start, Math.min(run.endMs, start + duration)];
+  const start = Math.max(0, Math.min(fullSpan - duration, center - duration / 2));
+  domain = [start, Math.min(fullSpan, start + duration)];
   zoomIn.disabled = duration <= minSpan;
   zoomOut.disabled = duration >= fullSpan;
   fit.disabled = zoomOut.disabled;
@@ -182,8 +182,7 @@ function setDomain(center, span) {
 }
 
 function fitCapture() {
-  const span = run.endMs - run.startMs;
-  setDomain(run.startMs + span / 2, span);
+  setDomain(run.durationMs / 2, run.durationMs);
 }
 
 function selectRule(index, focus) {
@@ -192,23 +191,23 @@ function selectRule(index, focus) {
   const failed = rule.status === 'fail';
   const observed = palette[0];
   marks = [
-    ...(rule.fromMs === null ? [] : [{ time: rule.fromMs, color: observed, pattern: [2, 4] }]),
-    ...(rule.toMs === null ? [] : [{ time: rule.toMs, color: failed ? failColor : observed, pattern: [] }]),
-    ...(rule.limitMs === undefined ? [] : [{ time: rule.limitMs, color: limitColor, pattern: [5, 4] }]),
-    ...(rule.missing ? [{ time: run.endMs, color: failColor, pattern: [2, 4] }] : []),
-    ...(rule.gap ? [rule.gap.startMs, rule.gap.endMs].map(time => ({ time, color: limitColor, pattern: [2, 4] })) : []),
+    ...(rule.fromOffsetMs === null ? [] : [{ time: rule.fromOffsetMs, color: observed, pattern: [2, 4] }]),
+    ...(rule.toOffsetMs === null ? [] : [{ time: rule.toOffsetMs, color: failed ? failColor : observed, pattern: [] }]),
+    ...(rule.limitOffsetMs === undefined ? [] : [{ time: rule.limitOffsetMs, color: limitColor, pattern: [5, 4] }]),
+    ...(rule.missing ? [{ time: run.durationMs, color: failColor, pattern: [2, 4] }] : []),
+    ...(rule.gap ? [rule.gap.startOffsetMs, rule.gap.endOffsetMs].map(time => ({ time, color: limitColor, pattern: [2, 4] })) : []),
   ];
-  const times = marks.filter(mark => mark.time >= run.startMs && mark.time <= run.endMs).map(mark => mark.time);
+  const times = marks.filter(mark => mark.time >= 0 && mark.time <= run.durationMs).map(mark => mark.time);
   const locations = [
-    rule.from + ' ' + ms(rule.fromMs),
-    rule.to + ' ' + ms(rule.toMs),
+    rule.from + ' ' + ms(rule.fromOffsetMs),
+    rule.to + ' ' + ms(rule.toOffsetMs),
   ];
-  if (rule.limitMs !== undefined) {
-    const outside = rule.limitMs < run.startMs || rule.limitMs > run.endMs;
-    locations.push('Limit ' + ms(rule.limitMs) + (outside ? ' (outside capture)' : ''));
+  if (rule.limitOffsetMs !== undefined) {
+    const outside = rule.limitOffsetMs < 0 || rule.limitOffsetMs > run.durationMs;
+    locations.push('Limit ' + ms(rule.limitOffsetMs) + (outside ? ' (outside capture)' : ''));
   }
-  if (rule.missing) locations.push('Capture end ' + ms(run.endMs));
-  if (rule.gap) locations.push('Sample gap ' + ms(rule.gap.startMs) + ' to ' + ms(rule.gap.endMs));
+  if (rule.missing) locations.push('Capture end ' + ms(run.durationMs));
+  if (rule.gap) locations.push('Sample gap ' + ms(rule.gap.startOffsetMs) + ' to ' + ms(rule.gap.endOffsetMs));
   selection.textContent = rule.id + ' · ' + locations.join(' · ');
   for (const [i, li] of [...rulesList.children].entries()) {
     li.firstElementChild.setAttribute('aria-pressed', String(i === selected));
@@ -217,7 +216,7 @@ function selectRule(index, focus) {
   if (focus && times.length) {
     const start = Math.min(...times);
     const end = Math.max(...times);
-    setDomain(start + (end - start) / 2, Math.max((end - start) * 1.7, (run.endMs - run.startMs) * .25));
+    setDomain(start + (end - start) / 2, Math.max((end - start) * 1.7, run.durationMs * .25));
   } else {
     fitCapture();
   }
@@ -237,7 +236,8 @@ function loadCapture(index) {
     return [min, max];
   });
   document.querySelector('#capture-meta').textContent =
-    run.signals.length + ' signals · ' + run.samples.toLocaleString('en') + ' samples · ' + ms(run.endMs - run.startMs);
+    run.signals.length + ' signals · ' + run.samples.toLocaleString('en') + ' samples · ' + ms(run.durationMs) +
+    ' · Time relative to first sample (CSV origin ' + run.timeOriginMs + ' ms)';
   const count = document.querySelector('#rule-count');
   count.textContent = (run.rules.length - run.failures - run.insufficient) + ' passed · ' +
     run.failures + ' failed · ' + run.insufficient + ' insufficient evidence';
@@ -264,7 +264,7 @@ function loadCapture(index) {
     const row = document.createElement('tr');
     const rearm = signal.rearmThresholdV === undefined ? '—' : shortNumber(signal.rearmThresholdV) + ' V';
     const values = [signal.id, signal.edge, shortNumber(signal.thresholdV) + ' V', rearm, ms(signal.holdMs),
-      signal.evidenceGap ? 'Insufficient evidence' : ms(signal.eventMs)];
+      signal.evidenceGap ? 'Insufficient evidence' : ms(signal.eventOffsetMs)];
     row.append(...values.map(value => node('td', '', value)));
     return row;
   }));

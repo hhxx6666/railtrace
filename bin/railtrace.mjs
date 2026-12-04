@@ -10,6 +10,7 @@ import { renderReport } from '../src/report.mjs';
 const help = `RailTrace — power sequencing regression tests
 
 Usage: railtrace --config rules.json [--html report.html] [--json report.json] <capture.csv> [...]
+       railtrace --version
 
 Exit codes: 0 all rules passed, 1 failed rule or insufficient evidence, 2 input or execution error.
 Use -- before positional filenames that start with a dash.`;
@@ -71,6 +72,11 @@ function save(path, content) {
 }
 
 function main(args) {
+  if (args.length === 1 && args[0] === '--version') {
+    const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    console.log(version);
+    return 0;
+  }
   if (args.length === 1 && (args[0] === '--help' || args[0] === '-h')) {
     console.log(help);
     return 0;

@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RailTrace · Power sequencing report</title>
+  <style>:root {
+  color-scheme: light;
+  color: #182b32;
+  background: #f0f4f2;
+  font: 15px/1.5 Inter, "Segoe UI", system-ui, sans-serif;
+  --line: #dce6e1;
+  --muted: #51686e;
+  --teal: #076451;
+  --red: #a52b43;
+  --mono: "IBM Plex Mono", Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+.shell { width: min(1120px, calc(100% - 48px)); margin: 0 auto; }
+.masthead { background: #0e242e; color: #edf9f4; border-bottom: 3px solid #57c7a4; }
+.masthead-inner { display: flex; align-items: center; justify-content: space-between; min-height: 61px; gap: 10px; }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 700; letter-spacing: -.015em; }
+.brand-icon { display: grid; place-items: center; width: 29px; height: 29px; border: 1px solid #439c84; border-radius: 7px; color: #8ceccb; }
+.masthead-label { font: 11px var(--mono); letter-spacing: .14em; color: #b4ccc9; }
+main.shell { padding: 34px 0 48px; }
+.intro, .panel-header { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+.intro { margin-bottom: 21px; align-items: end; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(27px, 5vw, 45px); letter-spacing: -.045em; line-height: 1.1; }
+h2 { font-size: 18px; letter-spacing: -.02em; }
+.intro p, .panel-header p { margin-top: 5px; color: var(--muted); font-size: 13px; }
+.capture-picker { display: grid; gap: 4px; min-width: 0; font-size: 12px; color: var(--muted); }
+button, select { font: inherit; color: #172d35; background: #fff; border: 1px solid #cbdad3; border-radius: 6px; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .45; }
+select { min-width: 0; width: min(200px, 100%); padding: 7px 10px; }
+:is(button, select, summary):focus-visible { outline: 2px solid #137c67; outline-offset: 2px; }
+.panel { margin-bottom: 16px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.panel-header { padding: 15px 18px; }
+.scope { border-color: #203944; background: #102831; color: #f0fbf8; }
+.scope .panel-header { border-bottom: 1px solid #2e4651; }
+.scope .panel-header p { color: #abcbca; }
+.scope button { padding: 3px 9px; min-width: 30px; color: #ddf0ec; background: #183542; border-color: #3a5863; }
+.scope button:focus-visible { outline-color: #75eac2; }
+.toolbar { display: flex; gap: 5px; flex-shrink: 0; }
+.plot { padding: 2px 10px 0; }
+canvas { display: block; width: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; padding: 8px 18px; color: #bad4d6; font-size: 12px; }
+.legend span { display: inline-flex; gap: 7px; align-items: center; }
+.legend span[hidden] { display: none; }
+.legend i { display: inline-block; width: 12px; border-top: 2px solid #d0e7ed; }
+.legend .event-key { width: 7px; height: 7px; margin: 0 2px 0 3px; transform: rotate(45deg); border: 0; background: #75eac2; }
+.legend .fail-key { border-color: #ff8294; }
+.legend .limit-key { border-top-style: dashed; border-color: #f6c56a; }
+.legend .threshold-key { border-top-style: dashed; }
+.legend .rearm-key { border-top-style: dotted; }
+.selection { padding: 9px 18px 10px; border-top: 1px solid #2e4651; min-height: 38px; color: #e4f3ee; font: 12px/1.5 var(--mono); overflow-wrap: anywhere; }
+.count { color: var(--teal); font: 700 12px var(--mono); text-align: right; }
+.count.has-failures { color: var(--red); }
+.rules { list-style: none; padding: 0; margin: 0; }
+.rules li { border-top: 1px solid var(--line); }
+.rule { display: grid; grid-template-columns: 48px minmax(0, 1fr) minmax(0, 38%) 12px; align-items: center; gap: 10px; width: 100%; background: #fff; border: 0; border-radius: 0; padding: 11px 18px; text-align: left; }
+.rule:hover, .rule[aria-pressed="true"] { background: #f0f7f4; }
+.rule[aria-pressed="true"] { box-shadow: inset 3px 0 #08876b; }
+.rule:focus-visible { outline-offset: -3px; }
+.badge { justify-self: start; padding: 3px 6px; border-radius: 4px; color: var(--teal); background: #deefe7; font: 700 11px var(--mono); }
+.badge.fail { color: var(--red); background: #f9e6ec; }
+.badge.insufficient_evidence { color: #785200; background: #fff0cc; }
+.legend i.gap-key { border: 0; height: 7px; background: #d4ae6b; }
+.rule-name, .rule-route { display: block; overflow-wrap: anywhere; }
+.rule-name { font-size: 13px; font-weight: 700; }
+.rule-route, .rule-detail { font: 12px/1.4 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.arrow { color: #627980; }
+.signals summary { padding: 12px 18px; font-weight: 600; cursor: pointer; }
+.measurements { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; font: 12px/1.45 var(--mono); }
+td, th { padding: 8px 18px; border-top: 1px solid var(--line); }
+
+@media (max-width: 600px) {
+  .shell { width: calc(100% - 24px); }
+  main.shell { padding-top: 22px; }
+  .intro { align-items: stretch; flex-direction: column; }
+  .rule { grid-template-columns: 45px minmax(0, 1fr) 9px; column-gap: 7px; row-gap: 3px; padding-inline: 12px; }
+  .rule-detail { grid-column: 2; }
+  .rule .arrow { grid-row: 1; grid-column: 3; }
+  .panel-header, .legend, .selection { padding-inline: 12px; }
+  .legend { column-gap: 11px; }
+}
+</style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <span class="brand"><span class="brand-icon" aria-hidden="true">↗</span>RailTrace</span>
+      <span class="masthead-label">POWER SEQUENCING</span>
+    </div>
+  </header>
+  <main class="shell">
+    <header class="intro">
+      <div>
+        <h1>Regression report</h1>
+        <p id="summary"></p>
+      </div>
+      <label class="capture-picker">Capture<select id="capture"></select></label>
+    </header>
+    <section class="panel scope" aria-labelledby="scope-title">
+      <header class="panel-header">
+        <div>
+          <h2 id="scope-title">Waveforms</h2>
+          <p id="capture-meta"></p>
+        </div>
+        <div class="toolbar" aria-label="Waveform zoom">
+          <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+          <button type="button" id="fit">Fit</button>
+        </div>
+      </header>
+      <div class="plot"><canvas id="chart" role="img" aria-labelledby="scope-title" aria-describedby="selection legend"></canvas></div>
+      <div class="legend" id="legend">
+        <span><i class="event-key"></i>Qualified edge</span>
+        <span><i class="fail-key"></i>Failed edge or capture end</span>
+        <span><i class="limit-key"></i>Timing limit</span>
+        <span><i class="threshold-key"></i>Voltage threshold</span>
+        <span id="rearm-legend" hidden><i class="rearm-key"></i>Re-arm threshold</span>
+        <span><i class="gap-key"></i>Sample gap</span>
+      </div>
+      <p class="selection" id="selection" aria-live="polite"></p>
+    </section>
+    <section class="panel rule-panel" aria-labelledby="rule-title">
+      <header class="panel-header">
+        <div><h2 id="rule-title">Timing rules</h2><p>Select a rule to locate its events on the waveforms.</p></div>
+        <strong class="count" id="rule-count"></strong>
+      </header>
+      <ul class="rules" id="rules"></ul>
+    </section>
+    <details class="panel signals">
+      <summary>Signal measurements</summary>
+      <div class="measurements">
+        <table>
+          <thead><tr><th scope="col">Signal</th><th scope="col">Edge</th><th scope="col">Threshold</th><th scope="col">Re-arm threshold</th><th scope="col">Hold</th><th scope="col">Event</th></tr></thead>
+          <tbody id="signals"></tbody>
+        </table>
+      </div>
+    </details>
+  </main>
+  <script id="runs" type="application/json">[{"file":"rising.csv","samples":97,"startMs":-0.000008400000000000001,"endMs":0.000029999999999999997,"timeOriginMs":-0.000008400000000000001,"durationMs":0.0000384,"maxSampleGapMs":4e-7,"sampleGaps":[],"signals":[{"id":"lower","column":"CH1","edge":"rising","thresholdV":2.5,"holdMs":0.00002,"rearmThresholdV":2,"eventMs":6.249999999999983e-8,"eventOffsetMs":0.0000084625},{"id":"upper","column":"CH1","edge":"rising","thresholdV":5,"holdMs":0.00002,"rearmThresholdV":4.75,"eventMs":0.0000057,"eventOffsetMs":0.0000141}],"rules":[{"id":"Rising threshold delay","kind":"delay","from":"lower","to":"upper","minMs":0.000005,"maxMs":0.000006,"fromMs":6.249999999999983e-8,"toMs":0.0000057,"fromOffsetMs":0.0000084625,"toOffsetMs":0.0000141,"deltaMs":0.0000056375,"status":"pass","reason":null,"detail":"Δ 0.0000056375 ms"}],"failures":0,"insufficient":0,"timeMs":[-0.000008400000000000001,-0.000008000000000000001,-0.0000076,-0.0000072,-0.000006799999999999999,-0.0000064000000000000006,-0.000006,-0.0000056,-0.0000052,-0.0000048,-0.000004399999999999999,-0.000004000000000000001,-0.0000036,-0.0000032000000000000003,-0.0000028,-0.0000024,-0.0000020000000000000003,-0.0000016000000000000001,-0.0000012,-8.000000000000001e-7,-4.0000000000000003e-7,0,4.0000000000000003e-7,8.000000000000001e-7,0.0000012,0.0000016000000000000001,0.0000020000000000000003,0.0000024,0.0000028,0.0000032000000000000003,0.0000036,0.000004000000000000001,0.000004399999999999999,0.0000048,0.0000052,0.0000056,0.000006,0.0000064000000000000006,0.000006799999999999999,0.0000072,0.0000076,0.000008000000000000001,0.000008400000000000001,0.000008799999999999999,0.0000092,0.0000096,0.00001,0.0000104,0.0000108,0.0000112,0.000011599999999999999,0.000012,0.0000124,0.000012800000000000001,0.0000132,0.000013599999999999999,0.000014,0.0000144,0.0000148,0.0000152,0.0000156,0.000016000000000000003,0.000016400000000000002,0.000016800000000000002,0.000017199999999999998,0.000017599999999999998,0.000018,0.0000184,0.0000188,0.0000192,0.0000196,0.00002,0.0000204,0.0000208,0.0000212,0.0000216,0.000022,0.0000224,0.0000228,0.000023199999999999998,0.0000236,0.000024,0.0000244,0.0000248,0.0000252,0.000025600000000000002,0.000026000000000000002,0.0000264,0.000026799999999999998,0.000027199999999999997,0.0000276,0.000028,0.0000284,0.0000288,0.0000292,0.0000296,0.000029999999999999997],"elapsedMs":[0,4.000000000000003e-7,8.000000000000006e-7,0.0000012000000000000008,0.0000016000000000000012,0.0000020000000000000003,0.0000024000000000000007,0.000002800000000000001,0.0000032000000000000007,0.0000036000000000000007,0.000004000000000000001,0.0000044,0.000004800000000000001,0.0000052,0.000005600000000000001,0.000006000000000000001,0.000006400000000000001,0.0000068,0.0000072000000000000005,0.0000076,0.000008000000000000001,0.000008400000000000001,0.0000088,0.000009200000000000002,0.0000096,0.00001,0.0000104,0.0000108,0.000011200000000000001,0.0000116,0.000012000000000000002,0.000012400000000000002,0.000012800000000000001,0.0000132,0.0000136,0.000014,0.0000144,0.0000148,0.0000152,0.0000156,0.000016000000000000003,0.000016400000000000002,0.000016800000000000002,0.0000172,0.000017599999999999998,0.000018000000000000004,0.0000184,0.000018800000000000003,0.0000192,0.0000196,0.00002,0.0000204,0.0000208,0.0000212,0.0000216,0.000022,0.000022400000000000002,0.0000228,0.0000232,0.0000236,0.000024000000000000004,0.0000244,0.000024800000000000003,0.0000252,0.0000256,0.000026000000000000002,0.000026399999999999998,0.0000268,0.000027199999999999997,0.000027600000000000003,0.000028,0.000028400000000000003,0.0000288,0.000029200000000000005,0.0000296,0.000030000000000000004,0.0000304,0.000030799999999999996,0.0000312,0.000031599999999999996,0.000032000000000000005,0.0000324,0.000032800000000000004,0.0000332,0.000033600000000000004,0.000034,0.0000344,0.0000348,0.000035199999999999995,0.0000356,0.000036,0.000036400000000000004,0.0000368,0.0000372,0.0000376,0.000038,0.0000384],"voltages":[[0,0,0,0.08,0.08,0,0,0,0,0.08,0.08,0.08,0,0,0.08,0.16,0.24,0.48,0.8,1.36,1.84,2.4,3.04,3.52,4,4.16,4.4,4.56,4.72,4.8,4.88,4.88,4.96,4.88,4.96,4.96,5.12,5.04,5.04,5.04,5.12,5.04,5.12,5.12,5.12,5.12,5.2,5.12,5.12,5.12,5.2,5.2,5.12,5.2,5.12,5.2,5.2,5.12,5.12,5.12,5.2,5.12,5.12,5.12,5.12,5.12,5.12,5.12,5.12,5.12,5.12,4.96,5.04,5.12,4.96,4.96,5.04,5.04,4.88,4.96,4.96,4.96,5.04,4.96,5.04,5.04,4.96,5.04,4.96,5.04,5.04,4.96,4.96,4.96,5.04,4.96,4.96],[0,0,0,0.08,0.08,0,0,0,0,0.08,0.08,0.08,0,0,0.08,0.16,0.24,0.48,0.8,1.36,1.84,2.4,3.04,3.52,4,4.16,4.4,4.56,4.72,4.8,4.88,4.88,4.96,4.88,4.96,4.96,5.12,5.04,5.04,5.04,5.12,5.04,5.12,5.12,5.12,5.12,5.2,5.12,5.12,5.12,5.2,5.2,5.12,5.2,5.12,5.2,5.2,5.12,5.12,5.12,5.2,5.12,5.12,5.12,5.12,5.12,5.12,5.12,5.12,5.12,5.12,4.96,5.04,5.12,4.96,4.96,5.04,5.04,4.88,4.96,4.96,4.96,5.04,4.96,5.04,5.04,4.96,5.04,4.96,5.04,5.04,4.96,4.96,4.96,5.04,4.96,4.96]]},{"file":"rising-candidate.csv","samples":97,"startMs":-0.000008400000000000001,"endMs":0.000029999999999999997,"timeOriginMs":-0.000008400000000000001,"durationMs":0.0000384,"maxSampleGapMs":4e-7,"sampleGaps":[],"signals":[{"id":"lower","column":"CH1","edge":"rising","thresholdV":2.5,"holdMs":0.00002,"rearmThresholdV":2,"eventMs":4.3333333333333314e-7,"eventOffsetMs":0.000008833333333333334},{"id":"upper","column":"CH1","edge":"rising","thresholdV":5,"holdMs":0.00002,"rearmThresholdV":4.75,"eventMs":0.000004699999999999999,"eventOffsetMs":0.0000131}],"rules":[{"id":"Rising threshold delay","kind":"delay","from":"lower","to":"upper","minMs":0.000005,"maxMs":0.000006,"fromMs":4.3333333333333314e-7,"toMs":0.000004699999999999999,"fromOffsetMs":0.000008833333333333334,"toOffsetMs":0.0000131,"deltaMs":0.000004266666666666666,"status":"fail","reason":"too_early","limitMs":0.000005433333333333334,"limitOffsetMs":0.000013833333333333335,"detail":"Δ 0.0000042666667 ms is below 0.000005 ms"}],"failures":1,"insufficient":0,"timeMs":[-0.000008400000000000001,-0.000008000000000000001,-0.0000076,-0.0000072,-0.000006799999999999999,-0.0000064000000000000006,-0.000006,-0.0000056,-0.0000052,-0.0000048,-0.000004399999999999999,-0.000004000000000000001,-0.0000036,-0.0000032000000000000003,-0.0000028,-0.0000024,-0.0000020000000000000003,-0.0000016000000000000001,-0.0000012,-8.000000000000001e-7,-4.0000000000000003e-7,0,4.0000000000000003e-7,8.000000000000001e-7,0.0000012,0.0000016000000000000001,0.0000020000000000000003,0.0000024,0.0000028,0.0000032000000000000003,0.0000036,0.000004000000000000001,0.000004399999999999999,0.0000048,0.0000052,0.0000056,0.000006,0.0000064000000000000006,0.000006799999999999999,0.0000072,0.0000076,0.000008000000000000001,0.000008400000000000001,0.000008799999999999999,0.0000092,0.0000096,0.00001,0.0000104,0.0000108,0.0000112,0.000011599999999999999,0.000012,0.0000124,0.000012800000000000001,0.0000132,0.000013599999999999999,0.000014,0.0000144,0.0000148,0.0000152,0.0000156,0.000016000000000000003,0.000016400000000000002,0.000016800000000000002,0.000017199999999999998,0.000017599999999999998,0.000018,0.0000184,0.0000188,0.0000192,0.0000196,0.00002,0.0000204,0.0000208,0.0000212,0.0000216,0.000022,0.0000224,0.0000228,0.000023199999999999998,0.0000236,0.000024,0.0000244,0.0000248,0.0000252,0.000025600000000000002,0.000026000000000000002,0.0000264,0.000026799999999999998,0.000027199999999999997,0.0000276,0.000028,0.0000284,0.0000288,0.0000292,0.0000296,0.000029999999999999997],"elapsedMs":[0,4.000000000000003e-7,8.000000000000006e-7,0.0000012000000000000008,0.0000016000000000000012,0.0000020000000000000003,0.0000024000000000000007,0.000002800000000000001,0.0000032000000000000007,0.0000036000000000000007,0.000004000000000000001,0.0000044,0.000004800000000000001,0.0000052,0.000005600000000000001,0.000006000000000000001,0.000006400000000000001,0.0000068,0.0000072000000000000005,0.0000076,0.000008000000000000001,0.000008400000000000001,0.0000088,0.000009200000000000002,0.0000096,0.00001,0.0000104,0.0000108,0.000011200000000000001,0.0000116,0.000012000000000000002,0.000012400000000000002,0.000012800000000000001,0.0000132,0.0000136,0.000014,0.0000144,0.0000148,0.0000152,0.0000156,0.000016000000000000003,0.000016400000000000002,0.000016800000000000002,0.0000172,0.000017599999999999998,0.000018000000000000004,0.0000184,0.000018800000000000003,0.0000192,0.0000196,0.00002,0.0000204,0.0000208,0.0000212,0.0000216,0.000022,0.000022400000000000002,0.0000228,0.0000232,0.0000236,0.000024000000000000004,0.0000244,0.000024800000000000003,0.0000252,0.0000256,0.000026000000000000002,0.000026399999999999998,0.0000268,0.000027199999999999997,0.000027600000000000003,0.000028,0.000028400000000000003,0.0000288,0.000029200000000000005,0.0000296,0.000030000000000000004,0.0000304,0.000030799999999999996,0.0000312,0.000031599999999999996,0.000032000000000000005,0.0000324,0.000032800000000000004,0.0000332,0.000033600000000000004,0.000034,0.0000344,0.0000348,0.000035199999999999995,0.0000356,0.000036,0.000036400000000000004,0.0000368,0.0000372,0.0000376,0.000038,0.0000384],"voltages":[[0,-0.08,0,0,-0.24,-0.08,-0.08,-0.08,-0.16,-0.16,-0.24,-0.24,-0.24,-0.08,0,0.16,0.4,0.64,0.96,1.28,1.76,2.08,2.48,2.72,3.12,3.44,3.76,4.08,4.32,4.48,4.72,4.72,4.88,5.04,4.96,5.12,5.12,5.04,5.12,5.12,5.04,5.2,5.2,5.04,5.12,5.04,5.04,5.12,5.12,5.12,4.96,5.12,4.96,5.12,4.96,4.96,5.04,5.12,5.04,5.12,5.04,5.04,5.04,5.12,5.04,5.12,5.04,5.04,5.04,5.2,5.12,5.04,5.12,5.12,5.04,5.04,5.04,5.04,5.04,4.96,5.12,5.04,5.12,5.04,5.04,5.04,5.12,5.04,5.12,4.96,5.04,5.12,5.04,5.04,5.12,5.12,5.04],[0,-0.08,0,0,-0.24,-0.08,-0.08,-0.08,-0.16,-0.16,-0.24,-0.24,-0.24,-0.08,0,0.16,0.4,0.64,0.96,1.28,1.76,2.08,2.48,2.72,3.12,3.44,3.76,4.08,4.32,4.48,4.72,4.72,4.88,5.04,4.96,5.12,5.12,5.04,5.12,5.12,5.04,5.2,5.2,5.04,5.12,5.04,5.04,5.12,5.12,5.12,4.96,5.12,4.96,5.12,4.96,4.96,5.04,5.12,5.04,5.12,5.04,5.04,5.04,5.12,5.04,5.12,5.04,5.04,5.04,5.2,5.12,5.04,5.12,5.12,5.04,5.04,5.04,5.04,5.04,4.96,5.12,5.04,5.12,5.04,5.04,5.04,5.12,5.04,5.12,4.96,5.04,5.12,5.04,5.04,5.12,5.12,5.04]]}]</script>
+  <script>'use strict';
+
+const runs = JSON.parse(document.querySelector('#runs').textContent);
+const capturePicker = document.querySelector('#capture');
+const chart = document.querySelector('#chart');
+const ctx = chart.getContext('2d');
+const rulesList = document.querySelector('#rules');
+const selection = document.querySelector('#selection');
+const zoomIn = document.querySelector('#zoom-in');
+const zoomOut = document.querySelector('#zoom-out');
+const fit = document.querySelector('#fit');
+const shortNumber = value => Number(value.toPrecision(7)).toString();
+const ms = value => value === null ? '—' : shortNumber(value) + ' ms';
+const palette = ['#75eac2', '#88c8ff', '#f3cf83', '#c9baff', '#ff9fbc'];
+const failColor = '#ff8294';
+const limitColor = '#f6c56a';
+const laneHeight = 77;
+let run;
+let selected;
+let domain;
+let marks = [];
+let ranges = [];
+let gapStarts = new Set();
+
+function node(tag, className, value) {
+  const item = document.createElement(tag);
+  item.className = className;
+  item.textContent = value;
+  return item;
+}
+
+function lowerBound(values, target) {
+  let low = 0;
+  let high = values.length;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (values[mid] < target) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
+function line(x0, y0, x1, y1, color, pattern = []) {
+  ctx.strokeStyle = color;
+  ctx.setLineDash(pattern);
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.lineTo(x1, y1);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function label(value, x, y, color = '#b6d0d3', align = 'left', maxWidth = undefined) {
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.fillText(value, x, y, maxWidth);
+}
+
+function waveform(times, volts, gapStarts, locateX, locateY, left, right) {
+  const first = Math.max(0, lowerBound(times, domain[0]) - 1);
+  const last = Math.min(times.length - 1, lowerBound(times, domain[1]));
+  let start = first;
+  ctx.beginPath();
+  ctx.moveTo(locateX(times[first]), locateY(volts[first]));
+  while (start <= last) {
+    const pixel = Math.max(left - 1, Math.min(right + 1, Math.floor(locateX(times[start]))));
+    let end = start;
+    let min = start;
+    let max = start;
+    while (end < last && !gapStarts.has(end + 1) && Math.floor(locateX(times[end + 1])) === pixel) {
+      end++;
+      if (volts[end] < volts[min]) min = end;
+      if (volts[end] > volts[max]) max = end;
+    }
+    if (gapStarts.has(start)) ctx.moveTo(locateX(times[start]), locateY(volts[start]));
+    for (const i of [start, Math.min(min, max), Math.max(min, max), end]) {
+      ctx.lineTo(locateX(times[i]), locateY(volts[i]));
+    }
+    start = end + 1;
+  }
+  ctx.stroke();
+}
+
+function draw() {
+  if (!run || !ctx) return;
+  const width = chart.clientWidth;
+  const height = 46 + run.signals.length * laneHeight;
+  const dpr = window.devicePixelRatio || 1;
+  chart.style.height = height + 'px';
+  chart.width = width * dpr;
+  chart.height = height * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.font = '11px Consolas, monospace';
+  const left = width < 550 ? 77 : 136;
+  const right = width - 16;
+  const plotWidth = right - left;
+  if (plotWidth <= 0) return;
+  const bottom = height - 29;
+  const span = domain[1] - domain[0];
+  const locateX = time => left + (time - domain[0]) / span * plotWidth;
+  const ticks = width < 550 ? 2 : 5;
+
+  for (let i = 0; i <= ticks; i++) {
+    const x = left + i / ticks * plotWidth;
+    line(x, 16, x, bottom, '#294550');
+    const alignment = i === 0 ? 'left' : i === ticks ? 'right' : 'center';
+    label(shortNumber(domain[0] + i / ticks * span), x, bottom + 17, '#b6d0d3', alignment);
+  }
+  label('ms', left - 10, bottom + 17, '#b6d0d3', 'right');
+
+  for (const gap of run.sampleGaps) {
+    if (gap.endOffsetMs <= domain[0]) continue;
+    if (gap.startOffsetMs >= domain[1]) break;
+    const x1 = Math.max(left, locateX(gap.startOffsetMs));
+    const x2 = Math.min(right, locateX(gap.endOffsetMs));
+    if (x2 <= x1) continue;
+    ctx.fillStyle = 'rgba(240, 192, 110, .14)';
+    ctx.fillRect(x1, 17, x2 - x1, bottom - 17);
+  }
+
+  run.signals.forEach((signal, i) => {
+    const color = palette[i % palette.length];
+    const top = 17 + i * laneHeight;
+    const [min, max] = ranges[i];
+    const locateY = voltage => {
+      const scale = Math.max(Math.abs(max), Math.abs(min), Number.MIN_VALUE);
+      const scaledRange = max / scale - min / scale;
+      const fraction = scaledRange ? (voltage / scale - min / scale) / scaledRange : .5;
+      return top + 58 - fraction * 46;
+    };
+    label(signal.id, 5, top + 24, color, 'left', left - 13);
+    label(shortNumber(signal.thresholdV) + ' V', 5, top + 43, '#b6d0d3', 'left', left - 13);
+    line(left, top + laneHeight, right, top + laneHeight, '#294550');
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, top, plotWidth, laneHeight);
+    ctx.clip();
+    const thresholdY = locateY(signal.thresholdV);
+    line(left, thresholdY, right, thresholdY, '#81999e', [3, 4]);
+    if (signal.rearmThresholdV !== undefined) {
+      const rearmY = locateY(signal.rearmThresholdV);
+      line(left, rearmY, right, rearmY, '#81999e', [1, 5]);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.7;
+    waveform(run.elapsedMs, run.voltages[i], gapStarts, locateX, locateY, left, right);
+    if (signal.eventOffsetMs !== null) {
+      const edgeX = locateX(signal.eventOffsetMs);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(edgeX, thresholdY - 5);
+      ctx.lineTo(edgeX + 5, thresholdY);
+      ctx.lineTo(edgeX, thresholdY + 5);
+      ctx.lineTo(edgeX - 5, thresholdY);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  });
+
+  marks.forEach(mark => {
+    const rawX = locateX(mark.time);
+    if (rawX < left - .5 || rawX > right + .5) return;
+    const x = Math.min(right - .5, Math.max(left + .5, rawX));
+    ctx.lineWidth = mark.pattern.length ? 1 : 2;
+    line(x, 8, x, bottom, mark.color, mark.pattern);
+    ctx.lineWidth = 1;
+  });
+}
+
+function setDomain(center, span) {
+  const fullSpan = run.durationMs;
+  const minSpan = Math.max(fullSpan / 1e6, Math.abs(center) * Number.EPSILON * 16);
+  const duration = Math.min(fullSpan, Math.max(minSpan, span));
+  const start = Math.max(0, Math.min(fullSpan - duration, center - duration / 2));
+  domain = [start, Math.min(fullSpan, start + duration)];
+  zoomIn.disabled = duration <= minSpan;
+  zoomOut.disabled = duration >= fullSpan;
+  fit.disabled = zoomOut.disabled;
+  draw();
+}
+
+function fitCapture() {
+  setDomain(run.durationMs / 2, run.durationMs);
+}
+
+function selectRule(index, focus) {
+  selected = index;
+  const rule = run.rules[selected];
+  const failed = rule.status === 'fail';
+  const observed = palette[0];
+  marks = [
+    ...(rule.fromOffsetMs === null ? [] : [{ time: rule.fromOffsetMs, color: observed, pattern: [2, 4] }]),
+    ...(rule.toOffsetMs === null ? [] : [{ time: rule.toOffsetMs, color: failed ? failColor : observed, pattern: [] }]),
+    ...(rule.limitOffsetMs === undefined ? [] : [{ time: rule.limitOffsetMs, color: limitColor, pattern: [5, 4] }]),
+    ...(rule.missing ? [{ time: run.durationMs, color: failColor, pattern: [2, 4] }] : []),
+    ...(rule.gap ? [rule.gap.startOffsetMs, rule.gap.endOffsetMs].map(time => ({ time, color: limitColor, pattern: [2, 4] })) : []),
+  ];
+  const times = marks.filter(mark => mark.time >= 0 && mark.time <= run.durationMs).map(mark => mark.time);
+  const locations = [
+    rule.from + ' ' + ms(rule.fromOffsetMs),
+    rule.to + ' ' + ms(rule.toOffsetMs),
+  ];
+  if (rule.limitOffsetMs !== undefined) {
+    const outside = rule.limitOffsetMs < 0 || rule.limitOffsetMs > run.durationMs;
+    locations.push('Limit ' + ms(rule.limitOffsetMs) + (outside ? ' (outside capture)' : ''));
+  }
+  if (rule.missing) locations.push('Capture end ' + ms(run.durationMs));
+  if (rule.gap) locations.push('Sample gap ' + ms(rule.gap.startOffsetMs) + ' to ' + ms(rule.gap.endOffsetMs));
+  selection.textContent = rule.id + ' · ' + locations.join(' · ');
+  for (const [i, li] of [...rulesList.children].entries()) {
+    li.firstElementChild.setAttribute('aria-pressed', String(i === selected));
+  }
+
+  if (focus && times.length) {
+    const start = Math.min(...times);
+    const end = Math.max(...times);
+    setDomain(start + (end - start) / 2, Math.max((end - start) * 1.7, run.durationMs * .25));
+  } else {
+    fitCapture();
+  }
+}
+
+function loadCapture(index) {
+  run = runs[index];
+  gapStarts = new Set(run.sampleGaps.map(gap => gap.nextSample));
+  ranges = run.voltages.map((values, i) => {
+    const { thresholdV, rearmThresholdV = thresholdV } = run.signals[i];
+    let min = Math.min(thresholdV, rearmThresholdV);
+    let max = Math.max(thresholdV, rearmThresholdV);
+    for (const v of values) {
+      min = Math.min(min, v);
+      max = Math.max(max, v);
+    }
+    return [min, max];
+  });
+  document.querySelector('#capture-meta').textContent =
+    run.signals.length + ' signals · ' + run.samples.toLocaleString('en') + ' samples · ' + ms(run.durationMs) +
+    ' · Time relative to first sample (CSV origin ' + run.timeOriginMs + ' ms)';
+  const count = document.querySelector('#rule-count');
+  count.textContent = (run.rules.length - run.failures - run.insufficient) + ' passed · ' +
+    run.failures + ' failed · ' + run.insufficient + ' insufficient evidence';
+  count.classList.toggle('has-failures', run.failures > 0 || run.insufficient > 0);
+  rulesList.replaceChildren(...run.rules.map((rule, i) => {
+    const item = node('li', '', '');
+    const button = node('button', 'rule', '');
+    button.type = 'button';
+    const description = node('span', '', '');
+    description.append(node('span', 'rule-name', rule.id), node('span', 'rule-route', rule.from + ' → ' + rule.to));
+    const arrow = node('span', 'arrow', '›');
+    arrow.setAttribute('aria-hidden', 'true');
+    button.append(
+      node('span', 'badge ' + rule.status, rule.status === 'insufficient_evidence' ? 'GAP' : rule.status.toUpperCase()),
+      description,
+      node('span', 'rule-detail', rule.detail),
+      arrow,
+    );
+    button.addEventListener('click', () => selectRule(i, true));
+    item.append(button);
+    return item;
+  }));
+  document.querySelector('#signals').replaceChildren(...run.signals.map(signal => {
+    const row = document.createElement('tr');
+    const rearm = signal.rearmThresholdV === undefined ? '—' : shortNumber(signal.rearmThresholdV) + ' V';
+    const values = [signal.id, signal.edge, shortNumber(signal.thresholdV) + ' V', rearm, ms(signal.holdMs),
+      signal.evidenceGap ? 'Insufficient evidence' : ms(signal.eventOffsetMs)];
+    row.append(...values.map(value => node('td', '', value)));
+    return row;
+  }));
+  document.querySelector('#rearm-legend').hidden = !run.signals.some(signal => signal.rearmThresholdV !== undefined);
+  selectRule(Math.max(0, run.rules.findIndex(rule => rule.status !== 'pass')), false);
+}
+
+const failingRuns = runs.filter(candidate => candidate.failures > 0).length;
+const insufficientRuns = runs.filter(candidate => candidate.insufficient > 0).length;
+document.querySelector('#summary').textContent =
+  runs.length + ' capture' + (runs.length === 1 ? '' : 's') + ' analyzed · ' + failingRuns + ' with failed rules · ' +
+  insufficientRuns + ' with insufficient evidence';
+runs.forEach((candidate, i) => {
+  const option = node('option', '', candidate.file);
+  option.value = i;
+  capturePicker.append(option);
+});
+capturePicker.value = Math.max(0, runs.findIndex(candidate => candidate.failures > 0 || candidate.insufficient > 0));
+capturePicker.addEventListener('change', () => loadCapture(Number(capturePicker.value)));
+const zoom = factor => {
+  const span = domain[1] - domain[0];
+  setDomain(domain[0] + span / 2, span * factor);
+};
+zoomIn.addEventListener('click', () => zoom(.5));
+zoomOut.addEventListener('click', () => zoom(2));
+fit.addEventListener('click', fitCapture);
+loadCapture(Number(capturePicker.value));
+new ResizeObserver(draw).observe(chart.parentElement);
+</script>
+</body>
+</html>

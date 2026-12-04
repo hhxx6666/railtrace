@@ -8,6 +8,7 @@ export function renderReport(runs) {
     ...result,
     rules: result.rules.map(rule => ({ ...rule, detail: describe(rule) })),
     ...capture,
+    elapsedMs: capture.elapsedMs ?? capture.timeMs.map(time => time - result.timeOriginMs),
   }));
   const safeJson = JSON.stringify(payload).replace(/</g, '\\u003c');
   return asset('index.html').replace(
