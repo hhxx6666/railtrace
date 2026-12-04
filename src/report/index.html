@@ -39,6 +39,7 @@
         <span><i class="fail-key"></i>Failed edge or capture end</span>
         <span><i class="limit-key"></i>Timing limit</span>
         <span><i class="threshold-key"></i>Voltage threshold</span>
+        <span id="rearm-legend" hidden><i class="rearm-key"></i>Re-arm threshold</span>
         <span><i class="gap-key"></i>Sample gap</span>
       </div>
       <p class="selection" id="selection" aria-live="polite"></p>
@@ -54,7 +55,7 @@
       <summary>Signal measurements</summary>
       <div class="measurements">
         <table>
-          <thead><tr><th scope="col">Signal</th><th scope="col">Edge</th><th scope="col">Threshold</th><th scope="col">Hold</th><th scope="col">Event</th></tr></thead>
+          <thead><tr><th scope="col">Signal</th><th scope="col">Edge</th><th scope="col">Threshold</th><th scope="col">Re-arm threshold</th><th scope="col">Hold</th><th scope="col">Event</th></tr></thead>
           <tbody id="signals"></tbody>
         </table>
       </div>

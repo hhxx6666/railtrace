@@ -1,0 +1,10 @@
+{
+  "csv": { "timeColumn": "TIME", "timeUnit": "s", "skipRows": 4, "maxSampleGapMs": 0.0000004 },
+  "signals": [
+    { "id": "lower", "column": "CH1", "thresholdV": 2.5, "rearmThresholdV": 2, "holdMs": 0.000020 },
+    { "id": "upper", "column": "CH1", "thresholdV": 5, "rearmThresholdV": 4.75, "holdMs": 0.000020 }
+  ],
+  "rules": [
+    { "id": "Rising threshold delay", "kind": "delay", "from": "lower", "to": "upper", "minMs": 0.000005, "maxMs": 0.000006 }
+  ]
+}

@@ -138,6 +138,10 @@ function draw() {
     ctx.clip();
     const thresholdY = locateY(signal.thresholdV);
     line(left, thresholdY, right, thresholdY, '#81999e', [3, 4]);
+    if (signal.rearmThresholdV !== undefined) {
+      const rearmY = locateY(signal.rearmThresholdV);
+      line(left, rearmY, right, rearmY, '#81999e', [1, 5]);
+    }
     ctx.strokeStyle = color;
     ctx.lineWidth = 1.7;
     waveform(run.timeMs, run.voltages[i], gapStarts, locateX, locateY, left, right);
@@ -223,8 +227,9 @@ function loadCapture(index) {
   run = runs[index];
   gapStarts = new Set(run.sampleGaps.map(gap => gap.nextSample));
   ranges = run.voltages.map((values, i) => {
-    let min = run.signals[i].thresholdV;
-    let max = min;
+    const { thresholdV, rearmThresholdV = thresholdV } = run.signals[i];
+    let min = Math.min(thresholdV, rearmThresholdV);
+    let max = Math.max(thresholdV, rearmThresholdV);
     for (const v of values) {
       min = Math.min(min, v);
       max = Math.max(max, v);
@@ -257,11 +262,13 @@ function loadCapture(index) {
   }));
   document.querySelector('#signals').replaceChildren(...run.signals.map(signal => {
     const row = document.createElement('tr');
-    const values = [signal.id, signal.edge, shortNumber(signal.thresholdV) + ' V', ms(signal.holdMs),
+    const rearm = signal.rearmThresholdV === undefined ? '—' : shortNumber(signal.rearmThresholdV) + ' V';
+    const values = [signal.id, signal.edge, shortNumber(signal.thresholdV) + ' V', rearm, ms(signal.holdMs),
       signal.evidenceGap ? 'Insufficient evidence' : ms(signal.eventMs)];
     row.append(...values.map(value => node('td', '', value)));
     return row;
   }));
+  document.querySelector('#rearm-legend').hidden = !run.signals.some(signal => signal.rearmThresholdV !== undefined);
   selectRule(Math.max(0, run.rules.findIndex(rule => rule.status !== 'pass')), false);
 }
 

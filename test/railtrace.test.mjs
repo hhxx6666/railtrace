@@ -36,6 +36,41 @@ test('requires an observed transition when the initial sample is active', () => 
   assert.equal(edge([0, 1, 2], [0, 1, 1]), 1);
 });
 
+test('hysteresis preserves a hold through rising and falling threshold chatter', () => {
+  const time = [0, 1, 2, 3, 4, 5];
+  const rising = [0, 2, 0.875, 1.125, 0.875, 1.25];
+  const falling = rising.map(value => 2 - value);
+  assert.equal(edge(time, rising, { holdMs: 2.5 }), null);
+  assert.equal(edge(time, falling, { edge: 'falling', holdMs: 2.5 }), null);
+  assert.equal(edge(time, rising, { rearmThresholdV: 0.75, holdMs: 2.5 }), 0.5);
+  assert.equal(edge(time, falling, { edge: 'falling', rearmThresholdV: 1.25, holdMs: 2.5 }), 0.5);
+});
+
+test('requires a re-arm sample and measures a hold to the interpolated re-arm crossing', () => {
+  assert.equal(edge([0, 1, 2], [0.875, 1.25, 1.25], { rearmThresholdV: 0.75 }), null);
+  assert.equal(edge([0, 1, 2, 3], [0.875, 1.25, 0.75, 1.25], { rearmThresholdV: 0.75 }), 2.5);
+  const time = [0, 1, 3, 4, 5, 6, 7];
+  const values = [0, 2, 0.5, 0, 2, 2, 2];
+  assert.equal(edge(time, values, { rearmThresholdV: 0.75, holdMs: 2 }), 0.5);
+  assert.equal(edge(time, values, { rearmThresholdV: 0.75, holdMs: 2.2 }), 4.5);
+  // Touching the re-arm threshold ends the hold, even if the next sample rises again.
+  assert.equal(edge([0, 1, 2, 3], [0, 2, 0.75, 2], { rearmThresholdV: 0.75, holdMs: 1.6 }), null);
+});
+
+test('validates the hysteresis threshold for each edge direction', () => {
+  const settings = JSON.parse(fixture('sequence.json'));
+  const signal = settings.signals[0];
+  signal.rearmThresholdV = signal.thresholdV;
+  assert.throws(() => readConfig(JSON.stringify(settings)), /rearmThresholdV must be strictly below/);
+  signal.edge = 'falling';
+  signal.rearmThresholdV = signal.thresholdV - 0.25;
+  assert.throws(() => readConfig(JSON.stringify(settings)), /rearmThresholdV must be strictly above/);
+  signal.rearmThresholdV = null;
+  assert.throws(() => readConfig(JSON.stringify(settings)), /rearmThresholdV must be a finite number/);
+  signal.rearmThresholdV = signal.thresholdV + 0.25;
+  assert.equal(readConfig(JSON.stringify(settings)).signals[0].rearmThresholdV, 4.75);
+});
+
 test('handles metadata, units, quoted multiline columns, BOM, and time conversion', () => {
   const customized = readConfig(JSON.stringify({
     csv: { timeColumn: 'Time; usec', timeUnit: 'us', delimiter: ';', skipRows: 1, skipDataRows: 1 },
@@ -112,9 +147,37 @@ test('a 100 ms gap cannot establish a 5 ms hold or an earlier qualifying edge', 
   ] }, settings);
   assert.equal(earlyGap.signals[0].eventMs, null);
   assert.equal(earlyGap.rules[0].reason, 'sample_gap');
+  settings.signals[0].rearmThresholdV = 0.75;
+  const hysteresis = analyze('noisy-gap.csv', { timeMs: [0, 1, 101], voltages: [
+    [0, 2, 0.875], [0, 2, 2],
+  ] }, settings);
+  assert.equal(hysteresis.signals[0].eventMs, null);
+  assert.equal(hysteresis.rules[0].status, 'insufficient_evidence');
   const invalid = JSON.parse(fixture('sequence.json'));
   invalid.csv.maxSampleGapMs = 0;
   assert.throws(() => readConfig(JSON.stringify(invalid)), /maxSampleGapMs.*> 0/);
+});
+
+test('matches the expected timing of the measured Tektronix rises and falls', () => {
+  for (const [name, expectedNs] of [['rising', [0.0625, 5.7]], ['falling', [-3.2, 4.3]]]) {
+    const settings = readConfig(fixture(`scope-mdo3024/${name}.json`));
+    const capture = readCapture(fixture(`scope-mdo3024/${name}.csv`), settings);
+    const result = analyze(`${name}.csv`, capture, settings);
+    assert.equal(result.samples, 97);
+    assert.deepEqual(result.sampleGaps, []);
+    assert.equal(result.rules[0].status, 'pass');
+    const toNs = ms => Number((ms * 1e6).toFixed(6));
+    assert.deepEqual(result.signals.map(signal => toNs(signal.eventMs)), expectedNs);
+    assert.equal(toNs(result.rules[0].deltaMs), toNs((expectedNs[1] - expectedNs[0]) / 1e6));
+
+    const html = renderReport([{ result, capture }]);
+    const data = /<script id="runs" type="application\/json">(.*?)<\/script>/s.exec(html)[1];
+    assert.equal(JSON.parse(data)[0].signals[1].rearmThresholdV, settings.signals[1].rearmThresholdV);
+    assert.match(html, /Re-arm threshold/);
+    delete settings.signals[1].rearmThresholdV;
+    const single = analyze(`${name}.csv`, capture, settings);
+    assert.equal(single.rules[0].reason, 'missing_edge');
+  }
 });
 
 test('serializes executable-looking labels only as report data', () => {

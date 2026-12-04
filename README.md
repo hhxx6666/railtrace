@@ -16,6 +16,8 @@ node bin/railtrace.mjs --config examples/sequence.json --html report.html --json
 
 Open `report.html` in a browser and select **Reset release window**. The failing example releases `RESET_N` about 0.731 ms after `VDD_1V8` crosses 1.62 V. The red line marks the observed release and the dashed amber line marks the earliest allowed release. Use the capture menu to compare it with the passing example.
 
+Try the [measured Tektronix captures](examples/scope-mdo3024/README.md) to compare rising and falling threshold crossings with real signal noise.
+
 ## Configure a capture
 
 Copy [examples/sequence.json](examples/sequence.json) and edit the column names, thresholds, and timing limits for your board.
@@ -23,12 +25,14 @@ Copy [examples/sequence.json](examples/sequence.json) and edit the column names,
 | Section | Fields |
 | --- | --- |
 | `csv` | `timeColumn` names the timestamp header. `timeUnit` is `s`, `ms`, `us`, or `ns`. Optional `maxSampleGapMs` bounds the interval between samples. Optional `delimiter` is a comma (default), semicolon, or tab (`"\t"` in JSON). Optional `skipRows` skips records before the header and `skipDataRows` skips records immediately after it. |
-| Each signal | `id` is the name used by rules. `column` names the voltage column. Set `thresholdV` in volts. Optional `edge` is `rising` (default) or `falling`. Optional `holdMs` defaults to 0. Rising detects release of a conventional active-low `RESET_N`. |
+| Each signal | `id` is the name used by rules. `column` names the voltage column. Set `thresholdV` in volts. Optional `edge` is `rising` (default) or `falling`. Optional `rearmThresholdV` sets the second threshold for hysteresis. Optional `holdMs` defaults to 0. Rising detects release of a conventional active-low `RESET_N`. |
 | Each rule | `id` labels the rule. `from` is the reference signal and `to` is the measured signal. An `order` rule requires `from` to occur strictly before `to`. A `delay` rule checks `to − from` against inclusive `minMs` and optional `maxMs`. |
 
 CSV inputs use one shared, strictly increasing time column, with at least two samples. Voltage columns use volts and numbers use a decimal point. Quoted fields, scientific notation, extra columns, and UTF-8 with or without a BOM are supported. For separate channel exports, align the channels to a shared time base before importing.
 
-RailTrace linearly interpolates each threshold crossing between samples. The event time is the first crossing that stays on the qualifying side for `holdMs`. A capture that starts on the qualifying side needs a new crossing. A hold that extends past the end of the capture is unconfirmed. Rules with a missing or unconfirmed event fail, and the report marks the end of the capture as the end of the available evidence. Each capture should contain one intended power sequence. The report embeds the configured voltage channels and their full sample data for offline inspection.
+RailTrace linearly interpolates the event timestamp at the activation threshold. With a single threshold, the signal must stay on the qualifying side for `holdMs`. To use hysteresis, set `rearmThresholdV` strictly below `thresholdV` for a rising edge or strictly above it for a falling edge. The detector needs a sample at or beyond the re-arm threshold on the inactive side before recognizing a crossing. After activation it retains the active state until the waveform returns to the re-arm threshold. The hold ends at the interpolated return time, so excursions within the hysteresis band can satisfy the hold. The HTML report plots both thresholds and JSON includes the configured `rearmThresholdV`.
+
+A hold that extends past the end of the capture is unconfirmed. Rules with a missing or unconfirmed event fail, and the report marks the end of the capture as the end of the available evidence. The reported edge time is an estimate from the neighboring samples, with timing accuracy affected by sample spacing and waveform shape. Each capture should contain one intended power sequence. The report embeds the configured voltage channels and their full sample data for offline inspection.
 
 ## Run in CI
 
@@ -46,4 +50,4 @@ Each invocation uses one configuration for all its input captures. Pass `--json`
 node --test
 ```
 
-The repository workflow tests supported Node.js versions on Linux and Windows. The example captures are synthetic fixtures.
+The repository workflow tests supported Node.js versions on Linux and Windows. The bundled power-sequencing examples are synthetic. The Tektronix examples are excerpts from a measured digital-driver waveform.

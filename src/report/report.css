@@ -43,11 +43,13 @@ select { min-width: 0; width: min(200px, 100%); padding: 7px 10px; }
 canvas { display: block; width: 100%; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 20px; padding: 8px 18px; color: #bad4d6; font-size: 12px; }
 .legend span { display: inline-flex; gap: 7px; align-items: center; }
+.legend span[hidden] { display: none; }
 .legend i { display: inline-block; width: 12px; border-top: 2px solid #d0e7ed; }
 .legend .event-key { width: 7px; height: 7px; margin: 0 2px 0 3px; transform: rotate(45deg); border: 0; background: #75eac2; }
 .legend .fail-key { border-color: #ff8294; }
 .legend .limit-key { border-top-style: dashed; border-color: #f6c56a; }
 .legend .threshold-key { border-top-style: dashed; }
+.legend .rearm-key { border-top-style: dotted; }
 .selection { padding: 9px 18px 10px; border-top: 1px solid #2e4651; min-height: 38px; color: #e4f3ee; font: 12px/1.5 var(--mono); overflow-wrap: anywhere; }
 .count { color: var(--teal); font: 700 12px var(--mono); text-align: right; }
 .count.has-failures { color: var(--red); }

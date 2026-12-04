@@ -47,19 +47,27 @@ export function readConfig(source) {
   const signalIds = new Set();
   const signals = list(config.signals, 'signals').map((item, i) => {
     const path = `signals[${i}]`;
-    const { id, column, edge = 'rising', thresholdV, holdMs = 0 } =
-      object(item, ['id', 'column', 'edge', 'thresholdV', 'holdMs'], path);
+    const { id, column, edge = 'rising', thresholdV, rearmThresholdV, holdMs = 0 } =
+      object(item, ['id', 'column', 'edge', 'thresholdV', 'rearmThresholdV', 'holdMs'], path);
     const signalId = name(id, `${path}.id`);
     if (signalIds.has(signalId)) throw new Error(`Duplicate signal id "${signalId}"`);
     signalIds.add(signalId);
     if (edge !== 'rising' && edge !== 'falling') throw new Error(`${path}.edge must be rising or falling`);
-    return {
+    const signal = {
       id: signalId,
       column: name(column, `${path}.column`),
       edge,
       thresholdV: number(thresholdV, `${path}.thresholdV`),
       holdMs: number(holdMs, `${path}.holdMs`, 0),
     };
+    if (rearmThresholdV !== undefined) {
+      signal.rearmThresholdV = number(rearmThresholdV, `${path}.rearmThresholdV`);
+      if (edge === 'rising' ? rearmThresholdV >= thresholdV : rearmThresholdV <= thresholdV) {
+        const side = edge === 'rising' ? 'below' : 'above';
+        throw new Error(`${path}.rearmThresholdV must be strictly ${side} thresholdV for a ${edge} edge`);
+      }
+    }
+    return signal;
   });
 
   const ruleIds = new Set();

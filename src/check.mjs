@@ -10,14 +10,20 @@ function crossingTime(t0, t1, v0, v1, threshold) {
   return t0 + (t1 - t0) * fraction;
 }
 
-export function findEdge(timeMs, values, { edge, thresholdV, holdMs }, evidenceEnd = timeMs.length) {
-  const active = edge === 'rising' ? value => value >= thresholdV : value => value <= thresholdV;
+export function findEdge(timeMs, values, { edge, thresholdV, rearmThresholdV, holdMs }, evidenceEnd = timeMs.length) {
+  const rising = edge === 'rising';
+  const activates = rising ? value => value >= thresholdV : value => value <= thresholdV;
+  const rearms = rearmThresholdV === undefined
+    ? value => !activates(value)
+    : rising ? value => value <= rearmThresholdV : value => value >= rearmThresholdV;
   let started = null;
-  let previousActive = active(values[0]);
+  // A capture beginning inside the hysteresis band needs to show the inactive level first.
+  let previousActive = !rearms(values[0]);
   for (let i = 1; i < evidenceEnd; i++) {
-    const currentActive = active(values[i]);
+    const currentActive = previousActive ? !rearms(values[i]) : activates(values[i]);
     if (currentActive !== previousActive) {
-      const crossing = crossingTime(timeMs[i - 1], timeMs[i], values[i - 1], values[i], thresholdV);
+      const limitV = currentActive ? thresholdV : rearmThresholdV ?? thresholdV;
+      const crossing = crossingTime(timeMs[i - 1], timeMs[i], values[i - 1], values[i], limitV);
       if (currentActive) {
         started = crossing;
       } else {
