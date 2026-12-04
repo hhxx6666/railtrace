@@ -4,7 +4,7 @@ Run power-sequencing regression tests on CSV waveforms from an oscilloscope or a
 
 [简体中文](README.zh-CN.md) · MIT license · Node.js 22+
 
-Candidate `0.2.0-rc.1` can be run directly from a checkout or packaged with `npm pack`. Verify the CLI version with `node bin/railtrace.mjs --version`. [Changes and compatibility](CHANGELOG.md)
+Version `0.2.0` runs directly from a checkout or packages with `npm pack`. Verify the CLI version with `node bin/railtrace.mjs --version`. [Changes and compatibility](CHANGELOG.md)
 
 ![The failing capture: the red line is the observed RESET_N release, the amber dashed line is the earliest allowed release](docs/screenshot.png)
 
