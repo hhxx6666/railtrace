@@ -2,9 +2,9 @@
 
 用示波器或仿真导出的 CSV 检查电源轨上电顺序、复位释放延时。HTML 报告把各通道画在同一时间轴上，选中规则即可定位测量边沿和失败限值。
 
-[English](README.md) · MIT 许可证 · Node.js 22+
+[English](README.md) · **[在线交互报告预览](https://hhxx6666.github.io/railtrace/)** · [变更记录](CHANGELOG.md) · [MIT](LICENSE) · Node.js 22+
 
-`0.2.0` 版本可直接从检出的仓库运行，也可用 `npm pack` 打包。用 `node bin/railtrace.mjs --version` 核对版本。[变更记录](CHANGELOG.md)
+`0.2.0` 版本发布到 npm 后可直接通过 `npx railtrace` 一行运行，也可从检出的仓库直接运行或用 `npm pack` 打包。用 `node bin/railtrace.mjs --version` 核对版本。
 
 ![失败的 capture：红线是实测的 RESET_N 释放时刻，琥珀虚线是允许的最早释放时刻](docs/screenshot.png)
 
@@ -13,6 +13,10 @@
 在仓库根目录运行，无需安装第三方依赖。
 
 ```sh
+# 发布到 npm 后可直接一行运行
+npx railtrace --config examples/sequence.json --html report.html --json report.json examples/pass.csv examples/fail.csv
+
+# 或从本地仓库直接运行
 node bin/railtrace.mjs --config examples/sequence.json --html report.html --json report.json examples/pass.csv examples/fail.csv
 ```
 
@@ -26,11 +30,11 @@ node bin/railtrace.mjs --config examples/sequence.json --html report.html --json
 
 | 配置项 | 含义 |
 | --- | --- |
-| `csv` | `timeColumn` 对应时间列名，`timeUnit` 支持 `s`、`ms`、`us` 和 `ns`。可用 `maxSampleGapMs` 设置最大采样间隔，随附的示例使用 0.5 ms。可用 `delimiter` 指定逗号、分号或制表符，默认逗号。用 `skipRows` 跳过表头之前的记录，用 `skipDataRows` 跳过紧接表头的单位等记录。 |
+| `csv` | 可选 `preset`（`tektronix-mdo`、`keysight`、`rigol`、`saleae`）自动填充主流仪器默认参数，显式字段可按需覆盖。`timeColumn` 对应时间列名，`timeUnit` 支持 `s`、`ms`、`us` 和 `ns`。可用 `maxSampleGapMs` 设置最大采样间隔，随附的示例使用 0.5 ms。可用 `delimiter` 指定逗号、分号或制表符，默认逗号。用 `skipRows` 跳过表头之前的记录，用 `skipDataRows` 跳过紧接表头的单位等记录。 |
 | `signals` | `id` 是规则引用的信号名，`column` 对应电压列。用 `thresholdV` 指定电压触发阈值。用 `edge` 指定上升沿 `rising`（默认）或下降沿 `falling`。可用 `rearmThresholdV` 设置迟滞恢复阈值。用 `holdMs` 指定保持的毫秒数，默认 0。常见的低有效 `RESET_N` 用上升沿检测释放。 |
 | `rules` | `id` 是报告里的规则名。`from` 指定参考信号，`to` 指定目标信号。`order` 要求参考边沿严格早于目标边沿。`delay` 要求两者的时间差落在 `minMs` 与可选的 `maxMs` 之间，包含边界。 |
 
-CSV 需使用共同且严格递增的时间列，至少包含两个采样点。电压列单位为 V，数字使用小数点，支持科学计数法、带引号字段、额外列和 UTF-8 BOM。分别导出的示波器通道需要先对齐至同一时间基准。
+CSV 需使用共同且严格递增的时间列，至少包含两个采样点。电压列单位为 V，数字使用小数点，支持科学计数法、带引号字段、额外列和 UTF-8 BOM。对于分别导出的单通道示波器 CSV（共享同一时间基准），可直接通过可重复的 `--channel <列名>=<文件.csv>`（或 `--channel <列名>:<源列名>=<文件.csv>`）参数直读合并，例如 `railtrace --config rules.json --channel VIN_5V:CH1=ch1.csv --channel VDD_1V8:CH1=ch2.csv --channel RESET_N:CH1=ch3.csv`，工具会先校验时间轴一致再执行分析。
 
 工具用相邻采样点在线性插值后估算触发时刻。使用单阈值时，信号需在有效侧持续 `holdMs`。配置迟滞时，上升沿的 `rearmThresholdV` 必须低于 `thresholdV`，下降沿则必须高于它。检测器需先观测到一个达到恢复阈值或位于其无效侧的采样点。触发后，信号在迟滞带内的抖动仍计入保持时间，回到恢复阈值时按插值结束本次保持。HTML 同时绘制两个阈值，JSON 记录配置的 `rearmThresholdV`。
 
@@ -50,7 +54,7 @@ RailTrace 用相对首个采样点的毫秒值插值并判定时序。HTML 图�
 | `1` | 至少一条规则失败或证据不足，仍生成请求的报告。 |
 | `2` | 参数、配置、CSV 或报告写入错误。 |
 
-运行 `node --test` 执行自动化测试。电源时序样例使用合成数据，Tektronix 样例截自实测的数字驱动器波形。
+运行 `npm run lint` 和 `node --test` 执行语法检查与自动化测试。电源时序样例使用合成数据，Tektronix 样例截自实测的数字驱动器波形。
 
 ## 许可
 

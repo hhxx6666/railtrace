@@ -113,3 +113,39 @@ export function readCapture(source, config) {
   if (!Number.isFinite(elapsedMs.at(-1))) throw new Error('CSV time span is too large');
   return { timeMs, elapsedMs, voltages };
 }
+
+function readSingleChannel(source, columnName, csvConfig) {
+  const singleConfig = { csv: csvConfig, signals: [{ id: columnName, column: columnName }] };
+  const capture = readCapture(source, singleConfig);
+  return { timeMs: capture.timeMs, elapsedMs: capture.elapsedMs, values: capture.voltages[0] };
+}
+
+function sameTimeBase(reference, candidate) {
+  if (reference.length !== candidate.length) return false;
+  for (let i = 0; i < reference.length; i++) {
+    const scale = Math.max(1, Math.abs(reference[i]), Math.abs(candidate[i]));
+    if (Math.abs(reference[i] - candidate[i]) > 1e-9 * scale) return false;
+  }
+  return true;
+}
+
+export function readMultiChannelCapture(channelSources, config) {
+  const entries = channelSources instanceof Map ? channelSources : new Map(Object.entries(channelSources));
+  let reference = null;
+  const voltages = config.signals.map(signal => {
+    const entry = entries.get(signal.column) ?? entries.get(signal.id);
+    if (entry === undefined) {
+      throw new Error(`missing split CSV channel for signal "${signal.id}" (column "${signal.column}")`);
+    }
+    const source = typeof entry === 'string' ? entry : entry.source;
+    const sourceColumn = typeof entry === 'string' ? signal.column : (entry.sourceColumn ?? signal.column);
+    const parsed = readSingleChannel(source, sourceColumn, config.csv);
+    if (!reference) {
+      reference = { timeMs: parsed.timeMs, elapsedMs: parsed.elapsedMs };
+    } else if (!sameTimeBase(reference.timeMs, parsed.timeMs)) {
+      throw new Error(`channel "${signal.id}" time base does not match the first channel`);
+    }
+    return parsed.values;
+  });
+  return { timeMs: reference.timeMs, elapsedMs: reference.elapsedMs, voltages };
+}

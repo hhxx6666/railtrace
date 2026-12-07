@@ -4,32 +4,48 @@ import { readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } fro
 import { basename, dirname, join, resolve } from 'node:path';
 import { analyze, describe } from '../src/check.mjs';
 import { readConfig } from '../src/config.mjs';
-import { readCapture } from '../src/csv.mjs';
+import { readCapture, readMultiChannelCapture } from '../src/csv.mjs';
 import { renderReport } from '../src/report.mjs';
 
 const help = `RailTrace — power sequencing regression tests
 
 Usage: railtrace --config rules.json [--html report.html] [--json report.json] <capture.csv> [...]
+       railtrace --config rules.json --channel <column>=<file.csv> [--channel ...] [--capture-name name] [--html report.html] [--json report.json]
        railtrace --version
 
 Exit codes: 0 all rules passed, 1 failed rule or insufficient evidence, 2 input or execution error.
 Use -- before positional filenames that start with a dash.`;
 
 function parseArgs(args) {
-  const options = {};
+  const options = { channels: [] };
   const inputs = [];
-  const flags = new Map([['--config', 'config'], ['--html', 'html'], ['--json', 'json']]);
+  const flags = new Map([
+    ['--config', 'config'],
+    ['--html', 'html'],
+    ['--json', 'json'],
+    ['--capture-name', 'captureName'],
+  ]);
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--') {
       inputs.push(...args.slice(i + 1));
       break;
     }
-    if (flags.has(arg)) {
+    if (arg === '--channel') {
+      const value = args[++i];
+      if (!value || value.startsWith('-')) throw new Error('--channel requires <name>=<file.csv>');
+      const split = value.indexOf('=');
+      if (split <= 0 || split === value.length - 1) throw new Error('--channel must use the form <name>=<file.csv>');
+      const spec = value.slice(0, split).trim();
+      const file = value.slice(split + 1);
+      if (!spec || !file) throw new Error('--channel must use the form <name>=<file.csv>');
+      const [key, sourceColumn] = spec.includes(':') ? spec.split(':', 2) : [spec, undefined];
+      options.channels.push({ key: key.trim(), sourceColumn: sourceColumn?.trim() || undefined, path: file });
+    } else if (flags.has(arg)) {
       const key = flags.get(arg);
       if (options[key]) throw new Error(`${arg} can only be specified once`);
       const value = args[++i];
-      if (!value || value.startsWith('-')) throw new Error(`${arg} requires a file path`);
+      if (!value || value.startsWith('-')) throw new Error(`${arg} requires a value`);
       options[key] = value;
     } else if (arg.startsWith('-')) {
       throw new Error(`unknown option "${arg}"`);
@@ -37,7 +53,12 @@ function parseArgs(args) {
       inputs.push(arg);
     }
   }
-  if (!options.config || !inputs.length) throw new Error('provide --config and at least one CSV path');
+  if (!options.config || (!inputs.length && !options.channels.length)) {
+    throw new Error('provide --config and at least one CSV path or --channel mapping');
+  }
+  if (inputs.length && options.channels.length) {
+    throw new Error('use either positional CSV captures or --channel split inputs, not both');
+  }
   return { ...options, inputs };
 }
 
@@ -83,12 +104,27 @@ function main(args) {
   }
   const options = parseArgs(args);
   const config = readInput(options.config, readConfig);
-  const runs = options.inputs.map(path => {
-    const capture = readInput(path, source => readCapture(source, config));
-    return { result: analyze(basename(path), capture, config), capture: options.html ? capture : null };
-  });
+  let runs;
+  const inputPaths = [...options.inputs];
+  if (options.channels.length) {
+    const channelSources = new Map();
+    for (const entry of options.channels) {
+      if (channelSources.has(entry.key)) throw new Error(`duplicate --channel "${entry.key}"`);
+      inputPaths.push(entry.path);
+      const source = readInput(entry.path, text => text);
+      channelSources.set(entry.key, { source, sourceColumn: entry.sourceColumn });
+    }
+    const capture = readMultiChannelCapture(channelSources, config);
+    const label = options.captureName || options.channels.map(entry => basename(entry.path)).join('+');
+    runs = [{ result: analyze(label, capture, config), capture: options.html ? capture : null }];
+  } else {
+    runs = options.inputs.map(path => {
+      const capture = readInput(path, source => readCapture(source, config));
+      return { result: analyze(basename(path), capture, config), capture: options.html ? capture : null };
+    });
+  }
 
-  const usedPaths = new Set([options.config, ...options.inputs].map(fileIdentity));
+  const usedPaths = new Set([options.config, ...inputPaths].map(fileIdentity));
   for (const destination of [options.html, options.json].filter(Boolean)) {
     const identity = fileIdentity(destination);
     if (usedPaths.has(identity)) throw new Error(`output path must differ from the inputs and other output: ${destination}`);

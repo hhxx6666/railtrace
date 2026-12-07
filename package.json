@@ -2,9 +2,34 @@
   "name": "railtrace",
   "version": "0.2.0",
   "description": "Power sequencing regression tests for oscilloscope and simulation CSVs",
+  "homepage": "https://hhxx6666.github.io/railtrace/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hhxx6666/railtrace.git"
+  },
+  "bugs": {
+    "url": "https://github.com/hhxx6666/railtrace/issues"
+  },
+  "keywords": [
+    "oscilloscope",
+    "csv",
+    "power-sequencing",
+    "hardware-testing",
+    "regression-testing",
+    "waveform"
+  ],
   "type": "module",
   "engines": { "node": ">=22" },
+  "files": [
+    "bin/",
+    "src/",
+    "LICENSE",
+    "README.md"
+  ],
   "bin": { "railtrace": "./bin/railtrace.mjs" },
-  "scripts": { "test": "node --test" },
+  "scripts": {
+    "lint": "node -e \"import('node:child_process').then(({execFileSync})=>{for(const f of ['bin/railtrace.mjs','src/check.mjs','src/config.mjs','src/csv.mjs','src/report.mjs','src/report/report.js','test/railtrace.test.mjs'])execFileSync(process.execPath,['--check',f],{stdio:'inherit'})})\"",
+    "test": "node --test"
+  },
   "license": "MIT"
 }

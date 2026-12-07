@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { analyze, findEdge } from '../src/check.mjs';
-import { readConfig } from '../src/config.mjs';
-import { readCapture } from '../src/csv.mjs';
+import { CSV_PRESETS, readConfig } from '../src/config.mjs';
+import { readCapture, readMultiChannelCapture } from '../src/csv.mjs';
 import { renderReport } from '../src/report.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -317,6 +317,97 @@ test('CLI emits reports for failed rules, with distinct exit codes for pass and 
     const conflict = run('--json', 'examples/pass.csv', 'examples/pass.csv');
     assert.equal(conflict.status, 2);
     assert.match(conflict.stderr, /output path must differ/);
+  } finally {
+    rmSync(output, { recursive: true, force: true });
+  }
+});
+
+test('supports hardware instrument CSV presets with field overrides', () => {
+  assert.deepEqual(Object.keys(CSV_PRESETS).sort(), ['keysight', 'rigol', 'saleae', 'tektronix-mdo']);
+  const keysightConfig = readConfig(JSON.stringify({
+    csv: { preset: 'keysight' },
+    signals: [
+      { id: 'v5', column: '1', thresholdV: 4.5 },
+      { id: 'v18', column: '2', thresholdV: 1.62 },
+    ],
+    rules: [{ id: 'order', kind: 'order', from: 'v5', to: 'v18' }],
+  }));
+  const keysightCsv = 'x-axis,1,2\nsecond,Volt,Volt\n0.000,0,0\n0.001,5.0,0.0\n0.002,5.0,1.8\n';
+  const ksCapture = readCapture(keysightCsv, keysightConfig);
+  assert.deepEqual(ksCapture.elapsedMs, [0, 1, 2]);
+  assert.equal(analyze('ks.csv', ksCapture, keysightConfig).failures, 0);
+
+  const rigolConfig = readConfig(JSON.stringify({
+    csv: { preset: 'rigol', timeUnit: 'ms' },
+    signals: [
+      { id: 'a', column: 'CH1', thresholdV: 2.5 },
+      { id: 'b', column: 'CH2', thresholdV: 1.5 },
+    ],
+    rules: [{ id: 'order', kind: 'order', from: 'a', to: 'b' }],
+  }));
+  const rigolCsv = 'X,CH1,CH2\nMillisecond,Volt,Volt\n0,0,0\n1,3.3,0\n2,3.3,1.8\n';
+  assert.equal(analyze('rigol.csv', readCapture(rigolCsv, rigolConfig), rigolConfig).failures, 0);
+
+  const saleaeConfig = readConfig(JSON.stringify({
+    csv: { preset: 'saleae' },
+    signals: [
+      { id: 'en', column: 'Channel 0', thresholdV: 0.5 },
+      { id: 'pg', column: 'Channel 1', thresholdV: 0.5 },
+    ],
+    rules: [{ id: 'delay', kind: 'delay', from: 'en', to: 'pg', minMs: 1 }],
+  }));
+  const saleaeCsv = 'Time [s],Channel 0,Channel 1\n0.000,0,0\n0.001,1,0\n0.003,1,1\n';
+  assert.equal(analyze('saleae.csv', readCapture(saleaeCsv, saleaeConfig), saleaeConfig).failures, 0);
+
+  assert.throws(() => readConfig(JSON.stringify({
+    csv: { preset: 'unknown-scope' },
+    signals: [{ id: 'a', column: 'CH1', thresholdV: 1 }, { id: 'b', column: 'CH2', thresholdV: 1 }],
+    rules: [{ id: 'order', kind: 'order', from: 'a', to: 'b' }],
+  })), /csv\.preset must be one of/);
+});
+
+test('merges split per-channel CSV files on a shared time base via library and CLI', () => {
+  const times = [0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0];
+  const makeChannel = fn => 'Time (ms),CH1\n' + times.map(t => `${t},${fn(t)}`).join('\n') + '\n';
+  const ch1 = makeChannel(t => (t >= 0.5 ? 5.0 : 0.0));
+  const ch2 = makeChannel(t => (t >= 1.0 ? 1.8 : 0.0));
+  const ch3 = makeChannel(t => (t >= 2.5 ? 3.3 : 0.0));
+  const merged = readMultiChannelCapture({
+    VIN_5V: { source: ch1, sourceColumn: 'CH1' },
+    VDD_1V8: { source: ch2, sourceColumn: 'CH1' },
+    RESET_N: { source: ch3, sourceColumn: 'CH1' },
+  }, config);
+  const analyzed = analyze('split-run', merged, config);
+  assert.equal(analyzed.failures, 0);
+  assert.equal(analyzed.insufficient, 0);
+
+  const mismatched = 'Time (ms),CH1\n0,0\n0.3,0.0\n0.5,1.8\n';
+  assert.throws(() => readMultiChannelCapture({
+    VIN_5V: { source: ch1, sourceColumn: 'CH1' },
+    VDD_1V8: { source: mismatched, sourceColumn: 'CH1' },
+    RESET_N: { source: ch3, sourceColumn: 'CH1' },
+  }, config), /time base does not match/);
+
+  const output = mkdtempSync(join(root, '.test-split-'));
+  try {
+    const f1 = join(output, 'ch1.csv');
+    const f2 = join(output, 'ch2.csv');
+    const f3 = join(output, 'ch3.csv');
+    const jsonOut = join(output, 'merged.json');
+    writeFileSync(f1, ch1);
+    writeFileSync(f2, ch2);
+    writeFileSync(f3, ch3);
+    const res = spawnSync(process.execPath, [
+      cli, '--config', 'examples/sequence.json',
+      '--channel', `VIN_5V:CH1=${f1}`,
+      '--channel', `VDD_1V8:CH1=${f2}`,
+      '--channel', `RESET_N:CH1=${f3}`,
+      '--capture-name', 'bench-split',
+      '--json', jsonOut,
+    ], { cwd: root, encoding: 'utf8' });
+    assert.equal(res.status, 0, res.stderr);
+    assert.match(res.stdout, /PASS bench-split/);
+    assert.equal(JSON.parse(readFileSync(jsonOut, 'utf8')).passed, true);
   } finally {
     rmSync(output, { recursive: true, force: true });
   }

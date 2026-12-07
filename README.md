@@ -2,9 +2,9 @@
 
 Run power-sequencing regression tests on CSV waveforms from an oscilloscope or a simulator. RailTrace checks which rails crossed their voltage thresholds first and how long reset took to release. It writes a self-contained HTML report with the measured events and timing limits on a shared time axis.
 
-[简体中文](README.zh-CN.md) · MIT license · Node.js 22+
+[简体中文](README.zh-CN.md) · **[Live report previews](https://hhxx6666.github.io/railtrace/)** · [Changelog](CHANGELOG.md) · [MIT](LICENSE) · Node.js 22+
 
-Version `0.2.0` runs directly from a checkout or packages with `npm pack`. Verify the CLI version with `node bin/railtrace.mjs --version`. [Changes and compatibility](CHANGELOG.md)
+Version `0.2.0` runs via `npx railtrace` (once published to npm), directly from a checkout, or from an `npm pack` tarball. Verify the CLI version with `node bin/railtrace.mjs --version`.
 
 ![The failing capture: the red line is the observed RESET_N release, the amber dashed line is the earliest allowed release](docs/screenshot.png)
 
@@ -13,6 +13,10 @@ Version `0.2.0` runs directly from a checkout or packages with `npm pack`. Verif
 Run this from the repository root. RailTrace has no runtime dependencies.
 
 ```sh
+# From npm (once published)
+npx railtrace --config examples/sequence.json --html report.html --json report.json examples/pass.csv examples/fail.csv
+
+# Or from a local checkout
 node bin/railtrace.mjs --config examples/sequence.json --html report.html --json report.json examples/pass.csv examples/fail.csv
 ```
 
@@ -26,11 +30,11 @@ Copy [examples/sequence.json](examples/sequence.json) and edit the column names,
 
 | Section | Fields |
 | --- | --- |
-| `csv` | `timeColumn` names the timestamp header. `timeUnit` is `s`, `ms`, `us`, or `ns`. Optional `maxSampleGapMs` bounds the interval between samples. Optional `delimiter` is a comma (default), semicolon, or tab (`"\t"` in JSON). Optional `skipRows` skips records before the header and `skipDataRows` skips records immediately after it. |
+| `csv` | Optional `preset` (`tektronix-mdo`, `keysight`, `rigol`, `saleae`) fills instrument defaults that explicit fields can override. `timeColumn` names the timestamp header. `timeUnit` is `s`, `ms`, `us`, or `ns`. Optional `maxSampleGapMs` bounds the interval between samples. Optional `delimiter` is a comma (default), semicolon, or tab (`"\t"` in JSON). Optional `skipRows` skips records before the header and `skipDataRows` skips records immediately after it. |
 | Each signal | `id` is the name used by rules. `column` names the voltage column. Set `thresholdV` in volts. Optional `edge` is `rising` (default) or `falling`. Optional `rearmThresholdV` sets the second threshold for hysteresis. Optional `holdMs` defaults to 0. Rising detects release of a conventional active-low `RESET_N`. |
 | Each rule | `id` labels the rule. `from` is the reference signal and `to` is the measured signal. An `order` rule requires `from` to occur strictly before `to`. A `delay` rule checks `to − from` against inclusive `minMs` and optional `maxMs`. |
 
-CSV inputs use one shared, strictly increasing time column, with at least two samples. Voltage columns use volts and numbers use a decimal point. Quoted fields, scientific notation, extra columns, and UTF-8 with or without a BOM are supported. For separate channel exports, align the channels to a shared time base before importing.
+CSV inputs use one shared, strictly increasing time column, with at least two samples. Voltage columns use volts and numbers use a decimal point. Quoted fields, scientific notation, extra columns, and UTF-8 with or without a BOM are supported. For separate per-channel oscilloscope exports that share the same time axis, pass repeatable `--channel <column>=<file.csv>` (or `--channel <column>:<sourceColumn>=<file.csv>`) flags — for example, `railtrace --config rules.json --channel VIN_5V:CH1=ch1.csv --channel VDD_1V8:CH1=ch2.csv --channel RESET_N:CH1=ch3.csv` — and RailTrace verifies the time bases match before merging.
 
 RailTrace linearly interpolates the event timestamp at the activation threshold. With a single threshold, the signal must stay on the qualifying side for `holdMs`. To use hysteresis, set `rearmThresholdV` strictly below `thresholdV` for a rising edge or strictly above it for a falling edge. The detector needs a sample at or beyond the re-arm threshold on the inactive side before recognizing a crossing. After activation it retains the active state until the waveform returns to the re-arm threshold. The hold ends at the interpolated return time, so excursions within the hysteresis band can satisfy the hold. The HTML report plots both thresholds and JSON includes the configured `rearmThresholdV`.
 
@@ -51,6 +55,7 @@ RailTrace interpolates and checks timing on an elapsed-millisecond axis starting
 | `2` | Invalid arguments, unreadable or malformed input, or a report write error. |
 
 ```sh
+npm run lint
 node --test
 ```
 

@@ -1,0 +1,37 @@
+name: Publish to npm
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Run syntax checks and tests
+        run: |
+          npm run lint
+          node --test
+      - name: Verify package whitelist
+        shell: bash
+        run: |
+          packed=$(npm pack --dry-run --json)
+          node -e "const [{files}] = JSON.parse(process.argv[1]); const paths = files.map(f => f.path); for (const bad of ['examples/', 'test/', 'docs/']) { if (paths.some(p => p.startsWith(bad))) throw new Error('Unexpected file in npm package: ' + bad); }" "$packed"
+      - name: Publish with OIDC provenance
+        run: npm publish --provenance --access public

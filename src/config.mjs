@@ -1,6 +1,13 @@
 const timeFactors = new Map([['s', 1000], ['ms', 1], ['us', 0.001], ['ns', 0.000001]]);
 const delimiters = new Set([',', ';', '\t']);
 
+export const CSV_PRESETS = Object.freeze({
+  'tektronix-mdo': Object.freeze({ timeColumn: 'TIME', timeUnit: 's', delimiter: ',', skipRows: 4, skipDataRows: 0 }),
+  keysight: Object.freeze({ timeColumn: 'x-axis', timeUnit: 's', delimiter: ',', skipRows: 0, skipDataRows: 1 }),
+  rigol: Object.freeze({ timeColumn: 'X', timeUnit: 's', delimiter: ',', skipRows: 0, skipDataRows: 1 }),
+  saleae: Object.freeze({ timeColumn: 'Time [s]', timeUnit: 's', delimiter: ',', skipRows: 0, skipDataRows: 0 }),
+});
+
 function object(value, fields, path) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error(`${path} must be an object`);
@@ -36,8 +43,20 @@ function list(value, path) {
 
 export function readConfig(source) {
   const config = object(JSON.parse(source.replace(/^\uFEFF/, '')), ['csv', 'signals', 'rules'], 'config');
-  const csv = object(config.csv, ['timeColumn', 'timeUnit', 'delimiter', 'skipRows', 'skipDataRows', 'maxSampleGapMs'], 'csv');
-  const { timeUnit, delimiter = ',', skipRows = 0, skipDataRows = 0, maxSampleGapMs } = csv;
+  const csv = object(config.csv, ['preset', 'timeColumn', 'timeUnit', 'delimiter', 'skipRows', 'skipDataRows', 'maxSampleGapMs'], 'csv');
+  let presetDefaults = {};
+  if (csv.preset !== undefined) {
+    if (typeof csv.preset !== 'string' || !Object.hasOwn(CSV_PRESETS, csv.preset)) {
+      throw new Error(`csv.preset must be one of: ${Object.keys(CSV_PRESETS).join(', ')}`);
+    }
+    presetDefaults = CSV_PRESETS[csv.preset];
+  }
+  const timeColumn = csv.timeColumn ?? presetDefaults.timeColumn;
+  const timeUnit = csv.timeUnit ?? presetDefaults.timeUnit;
+  const delimiter = csv.delimiter ?? presetDefaults.delimiter ?? ',';
+  const skipRows = csv.skipRows ?? presetDefaults.skipRows ?? 0;
+  const skipDataRows = csv.skipDataRows ?? presetDefaults.skipDataRows ?? 0;
+  const { maxSampleGapMs } = csv;
   if (!timeFactors.has(timeUnit)) throw new Error('csv.timeUnit must be s, ms, us, or ns');
   if (!delimiters.has(delimiter)) throw new Error('csv.delimiter must be a comma, semicolon, or tab');
   if (maxSampleGapMs !== undefined && (!Number.isFinite(maxSampleGapMs) || maxSampleGapMs <= 0)) {
@@ -91,7 +110,8 @@ export function readConfig(source) {
 
   return {
     csv: {
-      timeColumn: name(csv.timeColumn, 'csv.timeColumn'),
+      ...(csv.preset === undefined ? {} : { preset: csv.preset }),
+      timeColumn: name(timeColumn, 'csv.timeColumn'),
       timeFactor: timeFactors.get(timeUnit),
       delimiter,
       skipRows: count(skipRows, 'csv.skipRows'),

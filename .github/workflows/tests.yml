@@ -20,9 +20,13 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
+      - name: Check JavaScript syntax
+        run: npm run lint
       - run: node --test
-      - name: Check the package and CLI version
+      - name: Check the package, CLI version, and npm pack whitelist
         shell: bash
         run: |
           test "$(node bin/railtrace.mjs --version)" = "$(node -p "require('./package.json').version")"
-          npm pack --dry-run
+          packed=$(npm pack --dry-run --json)
+          echo "$packed"
+          node -e "const [{files}] = JSON.parse(process.argv[1]); const paths = files.map(f => f.path); for (const bad of ['examples/', 'test/', 'docs/']) { if (paths.some(p => p.startsWith(bad))) throw new Error('Unexpected file in npm package: ' + bad); }" "$packed"

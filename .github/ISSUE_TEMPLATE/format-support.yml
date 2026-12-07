@@ -1,0 +1,39 @@
+name: Oscilloscope / CSV Format Support
+description: Report an unsupported oscilloscope CSV export, multi-channel layout, or rule parsing error
+title: "[Format]: "
+labels: ["format-support"]
+body:
+  - type: input
+    id: instrument
+    attributes:
+      label: Instrument / simulator model
+      placeholder: e.g. Tektronix MDO3024, Keysight DSOX1204G, Rigol DS1054Z, Saleae Logic 2, LTspice
+    validations:
+      required: true
+  - type: input
+    id: csv_details
+    attributes:
+      label: Delimiter, encoding, preamble/units rows, and time unit
+      placeholder: e.g. Comma, UTF-8 with BOM, 4 metadata rows, seconds
+    validations:
+      required: true
+  - type: textarea
+    id: sample_csv
+    attributes:
+      label: First 10–15 sanitized lines of the CSV
+      description: Paste a small anonymized sample (metadata + header + a few data rows).
+      render: csv
+    validations:
+      required: true
+  - type: textarea
+    id: config_json
+    attributes:
+      label: RailTrace config JSON
+      render: json
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result & actual CLI output
+      description: Include the exact command, exit code, and stderr/stdout output.
+    validations:
+      required: true
