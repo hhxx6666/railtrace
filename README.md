@@ -4,7 +4,7 @@ Run power-sequencing regression tests on CSV waveforms from an oscilloscope or a
 
 [简体中文](README.zh-CN.md) · **[Live report previews](https://hhxx6666.github.io/railtrace/)** · [Changelog](CHANGELOG.md) · [MIT](LICENSE) · Node.js 22+
 
-Version `0.2.0` runs via `npx railtrace` (once published to npm), directly from a checkout, or from an `npm pack` tarball. Verify the CLI version with `node bin/railtrace.mjs --version`.
+Version `0.2.0` runs directly from a checkout or from an `npm pack` tarball. Verify the CLI version with `node bin/railtrace.mjs --version`.
 
 ![The failing capture: the red line is the observed RESET_N release, the amber dashed line is the earliest allowed release](docs/screenshot.png)
 
@@ -13,10 +13,6 @@ Version `0.2.0` runs via `npx railtrace` (once published to npm), directly from 
 Run this from the repository root. RailTrace has no runtime dependencies.
 
 ```sh
-# From npm (once published)
-npx railtrace --config examples/sequence.json --html report.html --json report.json examples/pass.csv examples/fail.csv
-
-# Or from a local checkout
 node bin/railtrace.mjs --config examples/sequence.json --html report.html --json report.json examples/pass.csv examples/fail.csv
 ```
 
@@ -60,6 +56,19 @@ node --test
 ```
 
 The repository workflow tests supported Node.js versions on Linux and Windows. The bundled power-sequencing examples are synthetic. The Tektronix examples are excerpts from a measured digital-driver waveform.
+
+## Publishing (npm and GitHub Pages)
+
+- **GitHub Pages previews**: `.github/workflows/pages.yml` deploys `docs/index.html`, the pass/fail example report, and the Tektronix rising-edge report. Prerequisite: enable GitHub Pages with **Source: GitHub Actions** in repository settings.
+- **npm release**: `.github/workflows/publish.yml` is manually triggered (`workflow_dispatch`) to avoid accidental irreversible publishes. Before running it:
+  1. Confirm the `railtrace` package name is available or owned by your npm account.
+  2. Create the GitHub Actions Environment named `npm` (optionally with required reviewers).
+  3. Register `.github/workflows/publish.yml` as an npm OIDC Trusted Publisher bound to this repository and the `npm` environment.
+- **Usage after publishing to npm**: once published, the CLI can also be invoked without cloning:
+
+```sh
+npx railtrace --config examples/sequence.json --html report.html examples/pass.csv examples/fail.csv
+```
 
 ## License
 

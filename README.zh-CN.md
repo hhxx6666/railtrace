@@ -4,7 +4,7 @@
 
 [English](README.md) · **[在线交互报告预览](https://hhxx6666.github.io/railtrace/)** · [变更记录](CHANGELOG.md) · [MIT](LICENSE) · Node.js 22+
 
-`0.2.0` 版本发布到 npm 后可直接通过 `npx railtrace` 一行运行，也可从检出的仓库直接运行或用 `npm pack` 打包。用 `node bin/railtrace.mjs --version` 核对版本。
+`0.2.0` 版本可直接从检出的仓库运行，也可用 `npm pack` 打包。用 `node bin/railtrace.mjs --version` 核对版本。
 
 ![失败的 capture：红线是实测的 RESET_N 释放时刻，琥珀虚线是允许的最早释放时刻](docs/screenshot.png)
 
@@ -13,10 +13,6 @@
 在仓库根目录运行，无需安装第三方依赖。
 
 ```sh
-# 发布到 npm 后可直接一行运行
-npx railtrace --config examples/sequence.json --html report.html --json report.json examples/pass.csv examples/fail.csv
-
-# 或从本地仓库直接运行
 node bin/railtrace.mjs --config examples/sequence.json --html report.html --json report.json examples/pass.csv examples/fail.csv
 ```
 
@@ -55,6 +51,19 @@ RailTrace 用相对首个采样点的毫秒值插值并判定时序。HTML 图�
 | `2` | 参数、配置、CSV 或报告写入错误。 |
 
 运行 `npm run lint` 和 `node --test` 执行语法检查与自动化测试。电源时序样例使用合成数据，Tektronix 样例截自实测的数字驱动器波形。
+
+## 发布与在线预览（npm 与 GitHub Pages）
+
+- **GitHub Pages 在线预览**：`.github/workflows/pages.yml` 自动生成并部署 `docs/index.html`、通过/失败示例报告及 Tektronix 实测报告。前置条件：在仓库 **Settings → Pages** 中将构建来源设为 **GitHub Actions**。
+- **npm 手动发版**：`.github/workflows/publish.yml` 默认仅支持手动触发（`workflow_dispatch`），避免误触不可撤销的公共发布。首次执行前需完成：
+  1. 确认 `railtrace` 包名在 npmjs.com 上可用或已归属当前账号。
+  2. 在 GitHub 仓库中创建名为 `npm` 的 Environment（建议开启审核保护）。
+  3. 在 npmjs.com 登记 `.github/workflows/publish.yml` 与 `npm` Environment 的 OIDC Trusted Publisher。
+- **发布到 npm 后的用法**：完成发布后，也可免克隆直接执行：
+
+```sh
+npx railtrace --config examples/sequence.json --html report.html examples/pass.csv examples/fail.csv
+```
 
 ## 许可
 
