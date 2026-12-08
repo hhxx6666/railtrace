@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Add built-in hardware instrument CSV presets (`tektronix-mdo`, `keysight`, `rigol`, `saleae`) via `csv.preset`, with explicit field overrides.
+- Support direct multi-channel split CSV ingestion (`--channel <column>=<file.csv>` and `readMultiChannelCapture`) with shared time-base verification and strict detection of unused or ambiguous channel mappings.
+- Restrict npm package contents via `files` whitelist (`bin/`, `src/`, `LICENSE`, `README.md`), excluding tests, docs, and CC BY 4.0 example captures from the MIT tarball.
+- Add GitHub Pages live interactive report previews (`docs/index.html` + `pages.yml`), manual OIDC npm publish workflow with pre-publish gates, Biome static checks in CI, and a Format Support Issue Form.
+
 ## 0.2.0
 
 Released from v0.2.0-rc.1 without code changes.

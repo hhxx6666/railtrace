@@ -22,6 +22,9 @@ jobs:
           package-manager-cache: false
       - name: Check JavaScript syntax
         run: npm run lint
+      - name: Run Biome static checks
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npx --yes @biomejs/biome@2.3.11 lint --diagnostic-level=error bin src/check.mjs src/config.mjs src/csv.mjs src/report.mjs src/report/report.js test
       - run: node --test
       - name: Check the package, CLI version, and npm pack whitelist
         shell: bash

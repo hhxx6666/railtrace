@@ -22,13 +22,17 @@ jobs:
           node-version: 22
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
-      - name: Run syntax checks and tests
+      - name: Run syntax checks, Biome lint, and tests
         run: |
           npm run lint
+          npx --yes @biomejs/biome@2.3.11 lint --diagnostic-level=error bin src/check.mjs src/config.mjs src/csv.mjs src/report.mjs src/report/report.js test
           node --test
-      - name: Verify package whitelist
+      - name: Verify version, changelog, and package whitelist
         shell: bash
         run: |
+          version=$(node -p "require('./package.json').version")
+          test "$(node bin/railtrace.mjs --version)" = "$version"
+          node -e "const fs=require('node:fs'); const v=process.argv[1]; const cl=fs.readFileSync('CHANGELOG.md','utf8'); const m=cl.match(/^##\s+v?([0-9]+\.[0-9]+\.[0-9]+[^\s]*)/m); if(!m||m[1]!==v) throw new Error('CHANGELOG top version '+(m&&m[1])+' != package.json '+v); if(process.env.GITHUB_REF_TYPE==='tag'&&process.env.GITHUB_REF_NAME!=='v'+v) throw new Error('Tag '+process.env.GITHUB_REF_NAME+' != v'+v); console.log('Release gate OK:', v);" "$version"
           packed=$(npm pack --dry-run --json)
           node -e "const [{files}] = JSON.parse(process.argv[1]); const paths = files.map(f => f.path); for (const bad of ['examples/', 'test/', 'docs/']) { if (paths.some(p => p.startsWith(bad))) throw new Error('Unexpected file in npm package: ' + bad); }" "$packed"
       - name: Publish with OIDC provenance

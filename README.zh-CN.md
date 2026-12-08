@@ -4,7 +4,7 @@
 
 [English](README.md) · **[在线交互报告预览](https://hhxx6666.github.io/railtrace/)** · [变更记录](CHANGELOG.md) · [MIT](LICENSE) · Node.js 22+
 
-`0.2.0` 版本可直接从检出的仓库运行，也可用 `npm pack` 打包。用 `node bin/railtrace.mjs --version` 核对版本。
+`0.3.0` 版本可直接从检出的仓库运行，也可用 `npm pack` 打包。用 `node bin/railtrace.mjs --version` 核对版本。
 
 ![失败的 capture：红线是实测的 RESET_N 释放时刻，琥珀虚线是允许的最早释放时刻](docs/screenshot.png)
 

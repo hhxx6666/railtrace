@@ -131,12 +131,20 @@ function sameTimeBase(reference, candidate) {
 
 export function readMultiChannelCapture(channelSources, config) {
   const entries = channelSources instanceof Map ? channelSources : new Map(Object.entries(channelSources));
+  const usedKeys = new Set();
   let reference = null;
   const voltages = config.signals.map(signal => {
-    const entry = entries.get(signal.column) ?? entries.get(signal.id);
-    if (entry === undefined) {
+    const hasColumn = entries.has(signal.column);
+    const hasId = signal.id !== signal.column && entries.has(signal.id);
+    if (hasColumn && hasId) {
+      throw new Error(`ambiguous split CSV channels for signal "${signal.id}": specify either "${signal.column}" or "${signal.id}", not both`);
+    }
+    const matchedKey = hasColumn ? signal.column : hasId ? signal.id : null;
+    if (matchedKey === null) {
       throw new Error(`missing split CSV channel for signal "${signal.id}" (column "${signal.column}")`);
     }
+    usedKeys.add(matchedKey);
+    const entry = entries.get(matchedKey);
     const source = typeof entry === 'string' ? entry : entry.source;
     const sourceColumn = typeof entry === 'string' ? signal.column : (entry.sourceColumn ?? signal.column);
     const parsed = readSingleChannel(source, sourceColumn, config.csv);
@@ -147,5 +155,9 @@ export function readMultiChannelCapture(channelSources, config) {
     }
     return parsed.values;
   });
+  const unused = [...entries.keys()].filter(key => !usedKeys.has(key));
+  if (unused.length) {
+    throw new Error(`unknown or unused split CSV channel(s): ${unused.join(', ')}`);
+  }
   return { timeMs: reference.timeMs, elapsedMs: reference.elapsedMs, voltages };
 }

@@ -408,6 +408,30 @@ test('merges split per-channel CSV files on a shared time base via library and C
     assert.equal(res.status, 0, res.stderr);
     assert.match(res.stdout, /PASS bench-split/);
     assert.equal(JSON.parse(readFileSync(jsonOut, 'utf8')).passed, true);
+
+    const extra = spawnSync(process.execPath, [
+      cli, '--config', 'examples/sequence.json',
+      '--channel', `VIN_5V:CH1=${f1}`,
+      '--channel', `VDD_1V8:CH1=${f2}`,
+      '--channel', `RESET_N:CH1=${f3}`,
+      '--channel', `TYPO_RAIL:CH1=${f1}`,
+    ], { cwd: root, encoding: 'utf8' });
+    assert.equal(extra.status, 2);
+    assert.match(extra.stderr, /unknown or unused split CSV channel\(s\): TYPO_RAIL/);
+
+    const aliasedConfig = readConfig(JSON.stringify({
+      csv: { timeColumn: 'Time (ms)', timeUnit: 'ms' },
+      signals: [
+        { id: 'rail_in', column: 'VIN_5V', thresholdV: 4.5 },
+        { id: 'rail_out', column: 'VDD_1V8', thresholdV: 1.62 },
+      ],
+      rules: [{ id: 'order', kind: 'order', from: 'rail_in', to: 'rail_out' }],
+    }));
+    assert.throws(() => readMultiChannelCapture({
+      rail_in: { source: ch1, sourceColumn: 'CH1' },
+      VIN_5V: { source: ch1, sourceColumn: 'CH1' },
+      rail_out: { source: ch2, sourceColumn: 'CH1' },
+    }, aliasedConfig), /ambiguous split CSV channels for signal "rail_in"/);
   } finally {
     rmSync(output, { recursive: true, force: true });
   }
