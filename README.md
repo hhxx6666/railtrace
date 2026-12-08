@@ -64,10 +64,10 @@ The repository workflow tests supported Node.js versions on Linux and Windows. T
   1. Confirm the `railtrace` package name is available or owned by your npm account.
   2. Create the GitHub Actions Environment named `npm` (optionally with required reviewers).
   3. Register `.github/workflows/publish.yml` as an npm OIDC Trusted Publisher bound to this repository and the `npm` environment.
-- **Usage after publishing to npm**: once published, the CLI can also be invoked without cloning:
+- **Usage after publishing to npm**: once published, the CLI can also be invoked without cloning. The `examples/` directory ships with the repository, not the npm package, so point the command at your own capture and config:
 
 ```sh
-npx railtrace --config examples/sequence.json --html report.html examples/pass.csv examples/fail.csv
+npx railtrace --config my-board.json --html report.html my-pass.csv my-fail.csv
 ```
 
 ## License

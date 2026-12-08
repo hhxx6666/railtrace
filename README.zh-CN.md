@@ -59,10 +59,10 @@ RailTrace 用相对首个采样点的毫秒值插值并判定时序。HTML 图�
   1. 确认 `railtrace` 包名在 npmjs.com 上可用或已归属当前账号。
   2. 在 GitHub 仓库中创建名为 `npm` 的 Environment（建议开启审核保护）。
   3. 在 npmjs.com 登记 `.github/workflows/publish.yml` 与 `npm` Environment 的 OIDC Trusted Publisher。
-- **发布到 npm 后的用法**：完成发布后，也可免克隆直接执行：
+- **发布到 npm 后的用法**：完成发布后，也可免克隆直接执行。`examples/` 目录随仓库提供而不随 npm 包发布，所以命令里填自己的采集文件与配置：
 
 ```sh
-npx railtrace --config examples/sequence.json --html report.html examples/pass.csv examples/fail.csv
+npx railtrace --config my-board.json --html report.html my-pass.csv my-fail.csv
 ```
 
 ## 许可
