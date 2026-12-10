@@ -22,6 +22,8 @@ jobs:
           node-version: 22
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
+      - name: Use an npm CLI that supports OIDC trusted publishing
+        run: npm install --global npm@^11.5.1
       - name: Run syntax checks, Biome lint, and tests
         run: |
           npm run lint
