@@ -1,6 +1,6 @@
 {
   "name": "railtrace",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Power sequencing regression tests for oscilloscope and simulation CSVs",
   "homepage": "https://hhxx6666.github.io/railtrace/",
   "repository": {
@@ -19,16 +19,20 @@
     "waveform"
   ],
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "files": [
     "bin/",
     "src/",
     "LICENSE",
     "README.md"
   ],
-  "bin": { "railtrace": "./bin/railtrace.mjs" },
+  "bin": {
+    "railtrace": "./bin/railtrace.mjs"
+  },
   "scripts": {
-    "lint": "node -e \"import('node:child_process').then(({execFileSync})=>{for(const f of ['bin/railtrace.mjs','src/check.mjs','src/config.mjs','src/csv.mjs','src/report.mjs','src/report/report.js','test/railtrace.test.mjs'])execFileSync(process.execPath,['--check',f],{stdio:'inherit'})})\"",
+    "lint": "node -e \"import('node:child_process').then(({execFileSync})=>{for(const f of ['bin/railtrace.mjs','src/check.mjs','src/config.mjs','src/csv.mjs','src/demo.mjs','src/report.mjs','src/report/report.js','test/railtrace.test.mjs','examples/spice-power-reset/export_csv.mjs'])execFileSync(process.execPath,['--check',f],{stdio:'inherit'})})\"",
     "test": "node --test"
   },
   "license": "MIT"

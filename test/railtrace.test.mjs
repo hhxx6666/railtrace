@@ -436,3 +436,66 @@ test('merges split per-channel CSV files on a shared time base via library and C
     rmSync(output, { recursive: true, force: true });
   }
 });
+
+test('built-in demo and init subcommands work standalone with optional presets', () => {
+  const output = mkdtempSync(join(root, '.test-demo-'));
+  try {
+    const demoDir = join(output, 'demo-run');
+    const demo = spawnSync(process.execPath, [cli, 'demo', '--out', demoDir], { cwd: output, encoding: 'utf8' });
+    assert.equal(demo.status, 0, demo.stderr);
+    assert.match(demo.stdout, /PASS pass\.csv.*\nFAIL fail\.csv/);
+    assert.ok(existsSync(join(demoDir, 'report.html')));
+    const report = JSON.parse(readFileSync(join(demoDir, 'report.json'), 'utf8'));
+    assert.equal(report.passed, false);
+    assert.equal(report.captures[0].failures, 0);
+    assert.equal(report.captures[1].rules[1].reason, 'too_early');
+
+    const initDir = join(output, 'starter');
+    const init = spawnSync(process.execPath, [cli, 'init', initDir, '--preset', 'rigol'], { cwd: output, encoding: 'utf8' });
+    assert.equal(init.status, 0, init.stderr);
+    const starterCfg = JSON.parse(readFileSync(join(initDir, 'sequence.json'), 'utf8'));
+    assert.equal(starterCfg.csv.preset, 'rigol');
+
+    const blocked = spawnSync(process.execPath, [cli, 'init', initDir], { cwd: output, encoding: 'utf8' });
+    assert.equal(blocked.status, 2);
+    assert.match(blocked.stderr, /refusing to overwrite/);
+
+    const forced = spawnSync(process.execPath, [cli, 'init', initDir, '--preset', 'keysight', '--force'], { cwd: output, encoding: 'utf8' });
+    assert.equal(forced.status, 0, forced.stderr);
+    const runStarter = spawnSync(process.execPath, [
+      cli, '--config', join(initDir, 'sequence.json'),
+      join(initDir, 'pass.csv'), join(initDir, 'fail.csv'),
+    ], { cwd: output, encoding: 'utf8' });
+    assert.equal(runStarter.status, 1, runStarter.stderr);
+    assert.match(runStarter.stdout, /PASS pass\.csv.*\nFAIL fail\.csv/);
+  } finally {
+    rmSync(output, { recursive: true, force: true });
+  }
+});
+
+test('supports CLI --preset override, Keysight split-channel example, and SPICE RC reset example', () => {
+  const splitPreset = spawnSync(process.execPath, [
+    cli, '--config', 'examples/split-channels/generic-rules.json', '--preset', 'keysight',
+    '--channel', 'VIN_5V:1=examples/split-channels/ch1-vin5v.csv',
+    '--channel', 'VDD_1V8:1=examples/split-channels/ch2-vdd1v8.csv',
+    '--channel', 'RESET_N:1=examples/split-channels/ch3-resetn.csv',
+    '--capture-name', 'keysight-cli-preset',
+  ], { cwd: root, encoding: 'utf8' });
+  assert.equal(splitPreset.status, 0, splitPreset.stderr);
+  assert.match(splitPreset.stdout, /PASS keysight-cli-preset · 2\/2 rules passed/);
+
+  const badPreset = spawnSync(process.execPath, [
+    cli, '--config', 'examples/split-channels/generic-rules.json', '--preset', 'invalid-scope',
+    'examples/pass.csv',
+  ], { cwd: root, encoding: 'utf8' });
+  assert.equal(badPreset.status, 2);
+  assert.match(badPreset.stderr, /--preset must be one of/);
+
+  const spice = spawnSync(process.execPath, [
+    cli, '--config', 'examples/spice-power-reset/sequence.json',
+    'examples/spice-power-reset/pass.csv', 'examples/spice-power-reset/fail.csv',
+  ], { cwd: root, encoding: 'utf8' });
+  assert.equal(spice.status, 1, spice.stderr);
+  assert.match(spice.stdout, /PASS pass\.csv · 2\/2 rules passed\nFAIL fail\.csv · 1\/2 rules passed/);
+  assert.match(spice.stdout, /Reset release window:.*below 1 ms/);
+});

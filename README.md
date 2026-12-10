@@ -10,7 +10,19 @@ Version `0.3.0` runs directly from a checkout or from an `npm pack` tarball. Ver
 
 ## Try the examples
 
-Run this from the repository root. RailTrace has no runtime dependencies.
+Run the built-in zero-dependency demo from any directory (no sample files needed — it generates a self-contained pass/fail pair and an interactive HTML report):
+
+```sh
+node bin/railtrace.mjs demo
+```
+
+To scaffold editable starter files (`sequence.json`, `pass.csv`, `fail.csv`) for your own board or oscilloscope preset:
+
+```sh
+node bin/railtrace.mjs init my-board --preset keysight
+```
+
+Or run directly against the repository's example fixtures:
 
 ```sh
 node bin/railtrace.mjs --config examples/sequence.json --html report.html --json report.json examples/pass.csv examples/fail.csv
@@ -18,7 +30,10 @@ node bin/railtrace.mjs --config examples/sequence.json --html report.html --json
 
 Open `report.html` in a browser and select **Reset release window**. The failing example releases `RESET_N` about 0.731 ms after `VDD_1V8` crosses 1.62 V. The red line marks the observed release and the dashed amber line marks the earliest allowed release. Use the capture menu to compare it with the passing example.
 
-Try the [measured Tektronix captures](examples/scope-mdo3024/README.md) to check rising and falling edges with real signal noise. The shared [rising-edge pair](examples/scope-mdo3024/README.md#compare-the-two-rising-captures) also works in TraceLab CSV.
+Additional worked examples:
+- [Measured Tektronix captures](examples/scope-mdo3024/README.md) — real rising/falling edges with signal noise (the [rising-edge pair](examples/scope-mdo3024/README.md#compare-the-two-rising-captures) also works in TraceLab CSV).
+- [SPICE multi-rail power + RC reset circuit](examples/spice-power-reset/README.md) — ngspice/LTspice-compatible `.cir` netlists with exponential charging, switching ripple, and a passing `33 nF` vs. failing `10 nF` reset capacitor.
+- [Keysight split-channel CSV example](examples/split-channels/README.md) — separate per-channel `x-axis,1` + `second,Volt` captures ingested directly via `--channel` and `--preset keysight`.
 
 ## Configure a capture
 
@@ -26,7 +41,7 @@ Copy [examples/sequence.json](examples/sequence.json) and edit the column names,
 
 | Section | Fields |
 | --- | --- |
-| `csv` | Optional `preset` (`tektronix-mdo`, `keysight`, `rigol`, `saleae`) fills instrument defaults that explicit fields can override. `timeColumn` names the timestamp header. `timeUnit` is `s`, `ms`, `us`, or `ns`. Optional `maxSampleGapMs` bounds the interval between samples. Optional `delimiter` is a comma (default), semicolon, or tab (`"\t"` in JSON). Optional `skipRows` skips records before the header and `skipDataRows` skips records immediately after it. |
+| `csv` | Optional `preset` (`tektronix-mdo`, `keysight`, `rigol`, `saleae`) fills instrument defaults that explicit fields can override (or override from the CLI with `--preset <name>`). `timeColumn` names the timestamp header. `timeUnit` is `s`, `ms`, `us`, or `ns`. Optional `maxSampleGapMs` bounds the interval between samples. Optional `delimiter` is a comma (default), semicolon, or tab (`"\t"` in JSON). Optional `skipRows` skips records before the header and `skipDataRows` skips records immediately after it. |
 | Each signal | `id` is the name used by rules. `column` names the voltage column. Set `thresholdV` in volts. Optional `edge` is `rising` (default) or `falling`. Optional `rearmThresholdV` sets the second threshold for hysteresis. Optional `holdMs` defaults to 0. Rising detects release of a conventional active-low `RESET_N`. |
 | Each rule | `id` labels the rule. `from` is the reference signal and `to` is the measured signal. An `order` rule requires `from` to occur strictly before `to`. A `delay` rule checks `to − from` against inclusive `minMs` and optional `maxMs`. |
 
@@ -64,10 +79,12 @@ The repository workflow tests supported Node.js versions on Linux and Windows. T
   1. Confirm the `railtrace` package name is available or owned by your npm account.
   2. Create the GitHub Actions Environment named `npm` (optionally with required reviewers).
   3. Register `.github/workflows/publish.yml` as an npm OIDC Trusted Publisher bound to this repository and the `npm` environment.
-- **Usage after publishing to npm**: once published, the CLI can also be invoked without cloning. The `examples/` directory ships with the repository, not the npm package, so point the command at your own capture and config:
+- **Usage after publishing to npm**: once published, the CLI can run its built-in demo or scaffold starter files from any empty directory without cloning (`examples/` stays in the repository only, keeping the npm package 100% MIT):
 
 ```sh
-npx railtrace --config my-board.json --html report.html my-pass.csv my-fail.csv
+npx railtrace --version
+npx railtrace demo
+npx railtrace init my-board --preset keysight
 ```
 
 ## License

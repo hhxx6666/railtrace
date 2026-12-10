@@ -41,21 +41,27 @@ function list(value, path) {
   return value;
 }
 
-export function readConfig(source) {
+export function readConfig(source, { presetOverride } = {}) {
   const config = object(JSON.parse(source.replace(/^\uFEFF/, '')), ['csv', 'signals', 'rules'], 'config');
   const csv = object(config.csv, ['preset', 'timeColumn', 'timeUnit', 'delimiter', 'skipRows', 'skipDataRows', 'maxSampleGapMs'], 'csv');
   let presetDefaults = {};
-  if (csv.preset !== undefined) {
+  const activePreset = presetOverride ?? csv.preset;
+  if (presetOverride !== undefined) {
+    if (typeof presetOverride !== 'string' || !Object.hasOwn(CSV_PRESETS, presetOverride)) {
+      throw new Error(`--preset must be one of: ${Object.keys(CSV_PRESETS).join(', ')}`);
+    }
+    presetDefaults = CSV_PRESETS[presetOverride];
+  } else if (csv.preset !== undefined) {
     if (typeof csv.preset !== 'string' || !Object.hasOwn(CSV_PRESETS, csv.preset)) {
       throw new Error(`csv.preset must be one of: ${Object.keys(CSV_PRESETS).join(', ')}`);
     }
     presetDefaults = CSV_PRESETS[csv.preset];
   }
-  const timeColumn = csv.timeColumn ?? presetDefaults.timeColumn;
-  const timeUnit = csv.timeUnit ?? presetDefaults.timeUnit;
-  const delimiter = csv.delimiter ?? presetDefaults.delimiter ?? ',';
-  const skipRows = csv.skipRows ?? presetDefaults.skipRows ?? 0;
-  const skipDataRows = csv.skipDataRows ?? presetDefaults.skipDataRows ?? 0;
+  const timeColumn = presetOverride !== undefined ? presetDefaults.timeColumn : (csv.timeColumn ?? presetDefaults.timeColumn);
+  const timeUnit = presetOverride !== undefined ? presetDefaults.timeUnit : (csv.timeUnit ?? presetDefaults.timeUnit);
+  const delimiter = presetOverride !== undefined ? presetDefaults.delimiter : (csv.delimiter ?? presetDefaults.delimiter ?? ',');
+  const skipRows = presetOverride !== undefined ? presetDefaults.skipRows : (csv.skipRows ?? presetDefaults.skipRows ?? 0);
+  const skipDataRows = presetOverride !== undefined ? presetDefaults.skipDataRows : (csv.skipDataRows ?? presetDefaults.skipDataRows ?? 0);
   const { maxSampleGapMs } = csv;
   if (!timeFactors.has(timeUnit)) throw new Error('csv.timeUnit must be s, ms, us, or ns');
   if (!delimiters.has(delimiter)) throw new Error('csv.delimiter must be a comma, semicolon, or tab');
@@ -110,7 +116,7 @@ export function readConfig(source) {
 
   return {
     csv: {
-      ...(csv.preset === undefined ? {} : { preset: csv.preset }),
+      ...(activePreset === undefined ? {} : { preset: activePreset }),
       timeColumn: name(timeColumn, 'csv.timeColumn'),
       timeFactor: timeFactors.get(timeUnit),
       delimiter,

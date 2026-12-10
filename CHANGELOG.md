@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Add `railtrace demo`: writes a self-contained pass/fail capture pair, `sequence.json`, and an interactive HTML report into `railtrace-demo/`, so a first run needs no sample files — which matters because the npm package deliberately ships no examples.
+- Add `railtrace init <dir> --preset <name>`: scaffolds editable `sequence.json`, `pass.csv` and `fail.csv` for your own board or for a supported instrument preset.
+- New examples: a SPICE multi-rail power and RC reset circuit (`ngspice`/`LTspice` `.cir` netlists plus a CSV export script, passing `33 nF` vs. failing `10 nF`), and a Keysight split-channel capture ingested through `--channel` with `--preset keysight`.
+
 ## 0.3.0
 
 - Add built-in hardware instrument CSV presets (`tektronix-mdo`, `keysight`, `rigol`, `saleae`) via `csv.preset`, with explicit field overrides.

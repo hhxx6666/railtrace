@@ -1,0 +1,36 @@
+* Multi-rail Power-On Sequencing + RC Reset Supervisor (FAIL: undersized C_rst = 10 nF)
+* Compatible with ngspice (`ngspice -b power_reset_fail.cir`) and LTspice.
+*
+* Fault injected: C_RST reduced from 33 nF to 10 nF (tau drops from 3.3 ms to 1.0 ms),
+* causing RESET_N to cross 1.2 V before the 1.0 ms minimum reset-release window after VDD_1V8.
+
+.param C_RST=10n
+
+* Stage 1: 5V main rail with soft-start RC and 100 kHz switching ripple
+V_IN_SRC   in_raw   0 PWL(0 0 0.2m 0 0.25m 5.0)
+V_IN_RIP   in_src   in_raw SIN(0 0.02 100k 0.25m)
+R_IN       in_src   VIN_5V 10
+C_IN       VIN_5V   0 22u IC=0
+
+* Stage 2: 1.8V core regulator enabled after VIN_5V UVLO (0.80 ms) + 200 kHz ripple
+V_VDD_SRC  vdd_raw  0 PWL(0 0 0.80m 0 0.85m 1.8)
+V_VDD_RIP  vdd_src  vdd_raw SIN(0 0.012 200k 0.85m)
+R_REG      vdd_src  VDD_1V8 100
+C_BULK     VDD_1V8  0 4.7u IC=0
+
+* Stage 3: Undersized RC reset network (R_rst=100k, C_rst=10n -> tau=1.0 ms)
+V_RST_PU   rst_src  0 PWL(0 0 1.85m 0 1.87m 3.3)
+R_RST      rst_src  RESET_N 100k
+C_RST      RESET_N  0 {C_RST} IC=0
+
+.tran 20u 8m 0 20u UIC
+
+.control
+  run
+  set wr_vecnames
+  set wr_singlescale
+  wrdata ngspice_fail.txt v(VIN_5V) v(VDD_1V8) v(RESET_N)
+  quit
+.endc
+
+.end

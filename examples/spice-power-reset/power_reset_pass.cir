@@ -1,0 +1,41 @@
+* Multi-rail Power-On Sequencing + RC Reset Supervisor (PASS: C_rst = 33 nF)
+* Compatible with ngspice (`ngspice -b power_reset_pass.cir`) and LTspice.
+*
+* Topology:
+*   1. VIN_5V  : 5.0 V supply through soft-start RC (R_in=10 Ohm, C_in=22 uF, tau=0.22 ms)
+*                plus 40 mVpp 100 kHz switching ripple.
+*   2. VDD_1V8 : 1.8 V buck regulator enabled at t=0.80 ms through RC (R_reg=100 Ohm, C_bulk=4.7 uF, tau=0.47 ms)
+*                plus 24 mVpp 200 kHz buck output ripple.
+*   3. RESET_N : Open-drain supervisor released at t=1.85 ms, pulling 3.3 V through
+*                R_rst=100 kOhm into C_rst=33 nF (tau=3.3 ms -> crosses 1.2 V ~1.49 ms after VDD_1V8).
+
+.param C_RST=33n
+
+* Stage 1: 5V main rail with soft-start RC and 100 kHz switching ripple
+V_IN_SRC   in_raw   0 PWL(0 0 0.2m 0 0.25m 5.0)
+V_IN_RIP   in_src   in_raw SIN(0 0.02 100k 0.25m)
+R_IN       in_src   VIN_5V 10
+C_IN       VIN_5V   0 22u IC=0
+
+* Stage 2: 1.8V core regulator enabled after VIN_5V UVLO (0.80 ms) + 200 kHz ripple
+V_VDD_SRC  vdd_raw  0 PWL(0 0 0.80m 0 0.85m 1.8)
+V_VDD_RIP  vdd_src  vdd_raw SIN(0 0.012 200k 0.85m)
+R_REG      vdd_src  VDD_1V8 100
+C_BULK     VDD_1V8  0 4.7u IC=0
+
+* Stage 3: RC power-on-reset delay network (R_rst=100k, C_rst=33n -> tau=3.3 ms)
+V_RST_PU   rst_src  0 PWL(0 0 1.85m 0 1.87m 3.3)
+R_RST      rst_src  RESET_N 100k
+C_RST      RESET_N  0 {C_RST} IC=0
+
+.tran 20u 8m 0 20u UIC
+
+.control
+  run
+  set wr_vecnames
+  set wr_singlescale
+  wrdata ngspice_pass.txt v(VIN_5V) v(VDD_1V8) v(RESET_N)
+  quit
+.endc
+
+.end

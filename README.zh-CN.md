@@ -10,7 +10,19 @@
 
 ## 运行样例
 
-在仓库根目录运行，无需安装第三方依赖。
+可直接运行内置的零依赖演示（无需准备任何 CSV 文件，自动生成通过/失败对比样本并输出交互式 HTML 报告）：
+
+```sh
+node bin/railtrace.mjs demo
+```
+
+如需为自己的板卡或示波器快速生成可编辑的起步配置与样本（`sequence.json`、`pass.csv`、`fail.csv`）：
+
+```sh
+node bin/railtrace.mjs init my-board --preset keysight
+```
+
+也可以直接对仓库中的样例文件运行：
 
 ```sh
 node bin/railtrace.mjs --config examples/sequence.json --html report.html --json report.json examples/pass.csv examples/fail.csv
@@ -18,7 +30,10 @@ node bin/railtrace.mjs --config examples/sequence.json --html report.html --json
 
 用浏览器打开 `report.html`，选择失败样例中的 **Reset release window**。该样例在 `VDD_1V8` 跨过 1.62 V 后约 0.731 ms 释放 `RESET_N`，低于配置的 1 ms 下限。红线标出实际释放时刻，琥珀色虚线标出最早允许释放的时刻。
 
-可用 [Tektronix 实测波形](examples/scope-mdo3024/README.md) 验证存在测量噪声时的上升沿和下降沿检测。[两份上升沿波形](examples/scope-mdo3024/README.md#compare-the-two-rising-captures)也可用 TraceLab CSV 做触发对齐对比。
+更多完整样例：
+- [Tektronix 实测波形](examples/scope-mdo3024/README.md) — 带真实测量噪声的上升沿/下降沿检测（[两份上升沿波形](examples/scope-mdo3024/README.md#compare-the-two-rising-captures)也可在 TraceLab CSV 中对齐对比）。
+- [SPICE 多路电源 + RC 复位电路仿真](examples/spice-power-reset/README.md) — 兼容 ngspice/LTspice 的 `.cir` 网表，含指数充电、开关纹波与 `33 nF`（通过）对比 `10 nF`（过早释放失败）的复位电容故障复现。
+- [Keysight 多通道分文件 CSV 示例](examples/split-channels/README.md) — 展示 `--channel` 直读分通道 `x-axis,1` + `second,Volt` 导出及 `--preset keysight` 命令行覆盖。
 
 ## 配置你的波形
 
@@ -26,7 +41,7 @@ node bin/railtrace.mjs --config examples/sequence.json --html report.html --json
 
 | 配置项 | 含义 |
 | --- | --- |
-| `csv` | 可选 `preset`（`tektronix-mdo`、`keysight`、`rigol`、`saleae`）自动填充主流仪器默认参数，显式字段可按需覆盖。`timeColumn` 对应时间列名，`timeUnit` 支持 `s`、`ms`、`us` 和 `ns`。可用 `maxSampleGapMs` 设置最大采样间隔，随附的示例使用 0.5 ms。可用 `delimiter` 指定逗号、分号或制表符，默认逗号。用 `skipRows` 跳过表头之前的记录，用 `skipDataRows` 跳过紧接表头的单位等记录。 |
+| `csv` | 可选 `preset`（`tektronix-mdo`、`keysight`、`rigol`、`saleae`）自动填充主流仪器默认参数，显式字段可按需覆盖，也支持通过 CLI 参数 `--preset <名称>` 临时覆盖。`timeColumn` 对应时间列名，`timeUnit` 支持 `s`、`ms`、`us` 和 `ns`。可用 `maxSampleGapMs` 设置最大采样间隔，随附的示例使用 0.5 ms。可用 `delimiter` 指定逗号、分号或制表符，默认逗号。用 `skipRows` 跳过表头之前的记录，用 `skipDataRows` 跳过紧接表头的单位等记录。 |
 | `signals` | `id` 是规则引用的信号名，`column` 对应电压列。用 `thresholdV` 指定电压触发阈值。用 `edge` 指定上升沿 `rising`（默认）或下降沿 `falling`。可用 `rearmThresholdV` 设置迟滞恢复阈值。用 `holdMs` 指定保持的毫秒数，默认 0。常见的低有效 `RESET_N` 用上升沿检测释放。 |
 | `rules` | `id` 是报告里的规则名。`from` 指定参考信号，`to` 指定目标信号。`order` 要求参考边沿严格早于目标边沿。`delay` 要求两者的时间差落在 `minMs` 与可选的 `maxMs` 之间，包含边界。 |
 
@@ -59,10 +74,12 @@ RailTrace 用相对首个采样点的毫秒值插值并判定时序。HTML 图�
   1. 确认 `railtrace` 包名在 npmjs.com 上可用或已归属当前账号。
   2. 在 GitHub 仓库中创建名为 `npm` 的 Environment（建议开启审核保护）。
   3. 在 npmjs.com 登记 `.github/workflows/publish.yml` 与 `npm` Environment 的 OIDC Trusted Publisher。
-- **发布到 npm 后的用法**：完成发布后，也可免克隆直接执行。`examples/` 目录随仓库提供而不随 npm 包发布，所以命令里填自己的采集文件与配置：
+- **发布到 npm 后的用法**：完成发布后，在任意空目录即可免克隆一行跑通内置演示或初始化起步模板（`examples/` 仅随仓库提供，npm 包保持 100% MIT 协议）：
 
 ```sh
-npx railtrace --config my-board.json --html report.html my-pass.csv my-fail.csv
+npx railtrace --version
+npx railtrace demo
+npx railtrace init my-board --preset keysight
 ```
 
 ## 许可

@@ -25,7 +25,7 @@ jobs:
       - name: Run syntax checks, Biome lint, and tests
         run: |
           npm run lint
-          npx --yes @biomejs/biome@2.3.11 lint --diagnostic-level=error bin src/check.mjs src/config.mjs src/csv.mjs src/report.mjs src/report/report.js test
+          npx --yes @biomejs/biome@2.3.11 lint --diagnostic-level=error bin src/check.mjs src/config.mjs src/csv.mjs src/demo.mjs src/report.mjs src/report/report.js test examples/spice-power-reset/export_csv.mjs
           node --test
       - name: Verify version, changelog, and package whitelist
         shell: bash

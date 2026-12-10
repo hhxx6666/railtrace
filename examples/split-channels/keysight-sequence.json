@@ -1,0 +1,45 @@
+{
+  "csv": {
+    "preset": "keysight",
+    "maxSampleGapMs": 0.2
+  },
+  "signals": [
+    {
+      "id": "VIN_5V",
+      "column": "VIN_5V",
+      "thresholdV": 4.5,
+      "rearmThresholdV": 4.35,
+      "holdMs": 0.15
+    },
+    {
+      "id": "VDD_1V8",
+      "column": "VDD_1V8",
+      "thresholdV": 1.62,
+      "rearmThresholdV": 1.54,
+      "holdMs": 0.15
+    },
+    {
+      "id": "RESET_N",
+      "column": "RESET_N",
+      "thresholdV": 1.2,
+      "rearmThresholdV": 1.1,
+      "holdMs": 0.15
+    }
+  ],
+  "rules": [
+    {
+      "id": "Power rail order",
+      "kind": "order",
+      "from": "VIN_5V",
+      "to": "VDD_1V8"
+    },
+    {
+      "id": "Reset release window",
+      "kind": "delay",
+      "from": "VDD_1V8",
+      "to": "RESET_N",
+      "minMs": 1.0,
+      "maxMs": 3.0
+    }
+  ]
+}

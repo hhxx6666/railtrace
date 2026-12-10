@@ -24,12 +24,23 @@ jobs:
         run: npm run lint
       - name: Run Biome static checks
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
-        run: npx --yes @biomejs/biome@2.3.11 lint --diagnostic-level=error bin src/check.mjs src/config.mjs src/csv.mjs src/report.mjs src/report/report.js test
+        run: npx --yes @biomejs/biome@2.3.11 lint --diagnostic-level=error bin src/check.mjs src/config.mjs src/csv.mjs src/demo.mjs src/report.mjs src/report/report.js test examples/spice-power-reset/export_csv.mjs
       - run: node --test
-      - name: Check the package, CLI version, and npm pack whitelist
+      - name: Check the package, CLI version, npm pack whitelist, and empty-dir tarball demo
         shell: bash
         run: |
-          test "$(node bin/railtrace.mjs --version)" = "$(node -p "require('./package.json').version")"
+          version="$(node -p "require('./package.json').version")"
+          test "$(node bin/railtrace.mjs --version)" = "$version"
           packed=$(npm pack --dry-run --json)
           echo "$packed"
           node -e "const [{files}] = JSON.parse(process.argv[1]); const paths = files.map(f => f.path); for (const bad of ['examples/', 'test/', 'docs/']) { if (paths.some(p => p.startsWith(bad))) throw new Error('Unexpected file in npm package: ' + bad); }" "$packed"
+          rm -rf "$RUNNER_TEMP/railtrace-tgz"
+          mkdir -p "$RUNNER_TEMP/railtrace-tgz"
+          tgz="$(npm pack --pack-destination "$RUNNER_TEMP/railtrace-tgz" | tail -n 1)"
+          cd "$RUNNER_TEMP/railtrace-tgz"
+          npm init -y >/dev/null
+          npm install "./$tgz" >/dev/null
+          test "$(npx --no-install railtrace --version)" = "$version"
+          npx --no-install railtrace demo --out demo-out
+          test -f demo-out/report.html
+          test -f demo-out/report.json
