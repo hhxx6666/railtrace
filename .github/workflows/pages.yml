@@ -34,6 +34,9 @@ jobs:
           status=0
           node bin/railtrace.mjs --config examples/sequence.json --html _site/pass-fail-report.html examples/pass.csv examples/fail.csv || status=$?
           test "$status" -eq 1
+          spice_status=0
+          node bin/railtrace.mjs --config examples/spice-power-reset/sequence.json --html _site/spice-report.html examples/spice-power-reset/pass.csv examples/spice-power-reset/fail.csv || spice_status=$?
+          test "$spice_status" -eq 1
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:

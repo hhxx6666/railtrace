@@ -6,10 +6,10 @@
   <title>RailTrace · Live Interactive Report Previews</title>
   <style>
     :root { color-scheme: light dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { max-width: 820px; margin: 48px auto; padding: 0 20px; line-height: 1.6; }
+    body { max-width: 960px; margin: 48px auto; padding: 0 20px; line-height: 1.6; }
     h1 { margin-bottom: 8px; }
     .subtitle { opacity: 0.78; margin-top: 0; }
-    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin: 28px 0; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; margin: 28px 0; }
     .card { border: 1px solid rgba(127, 127, 127, 0.35); border-radius: 12px; padding: 20px; }
     .card h2 { margin-top: 0; font-size: 1.15rem; }
     .btn { display: inline-block; margin-top: 10px; padding: 8px 14px; border-radius: 8px; text-decoration: none;
@@ -35,6 +35,13 @@
       <p>Real oscilloscope captures (CC BY 4.0) checking threshold-crossing delays with hysteresis on noisy measured rising edges.</p>
       <a class="btn" href="./rising-pair-report.html">Open Tektronix Report</a>
       <p><a href="https://hhxx6666.github.io/tracelab-csv/">Compare the same captures in TraceLab CSV &rarr;</a></p>
+    </article>
+
+    <article class="card">
+      <h2>SPICE Power + RC Reset Simulation</h2>
+      <p>Multi-rail <code>VIN_5V</code> / <code>VDD_1V8</code> / <code>RESET_N</code> SPICE3 circuit waveforms with switching ripple comparing a passing <code>33 nF</code> reset capacitor against a failing <code>10 nF</code> BOM substitution (<code>too_early</code>).</p>
+      <a class="btn" href="./spice-report.html">Open SPICE Circuit Report</a>
+      <p><a href="https://github.com/hhxx6666/railtrace/blob/main/examples/spice-power-reset/README.md">View SPICE netlists &amp; solver &rarr;</a></p>
     </article>
   </div>
 
