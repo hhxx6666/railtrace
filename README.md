@@ -80,7 +80,7 @@ The repository workflow tests supported Node.js versions on Linux and Windows. T
 
 ## Publishing (npm and GitHub Pages)
 
-- **GitHub Pages previews**: `.github/workflows/pages.yml` deploys `docs/index.html`, the pass/fail example report, and the Tektronix rising-edge report. Prerequisite: enable GitHub Pages with **Source: GitHub Actions** in repository settings.
+- **GitHub Pages previews**: `.github/workflows/pages.yml` deploys `docs/index.html`, the pass/fail example report, the SPICE power/reset report, and the Tektronix rising-edge report. Prerequisite: enable GitHub Pages with **Source: GitHub Actions** in repository settings.
 - **npm release**: `.github/workflows/publish.yml` is manually triggered (`workflow_dispatch`) to avoid accidental irreversible publishes. Before running it:
   1. Confirm the `railtrace` package name is available or owned by your npm account.
   2. Create the GitHub Actions Environment named `npm` (optionally with required reviewers).

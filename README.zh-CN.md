@@ -75,7 +75,7 @@ RailTrace 用相对首个采样点的毫秒值插值并判定时序。HTML 图�
 
 ## 发布与在线预览（npm 与 GitHub Pages）
 
-- **GitHub Pages 在线预览**：`.github/workflows/pages.yml` 自动生成并部署 `docs/index.html`、通过/失败示例报告及 Tektronix 实测报告。前置条件：在仓库 **Settings → Pages** 中将构建来源设为 **GitHub Actions**。
+- **GitHub Pages 在线预览**：`.github/workflows/pages.yml` 自动生成并部署 `docs/index.html`、通过/失败示例报告、SPICE 电源/复位电路报告及 Tektronix 实测报告。前置条件：在仓库 **Settings → Pages** 中将构建来源设为 **GitHub Actions**。
 - **npm 手动发版**：`.github/workflows/publish.yml` 默认仅支持手动触发（`workflow_dispatch`），避免误触不可撤销的公共发布。首次执行前需完成：
   1. 确认 `railtrace` 包名在 npmjs.com 上可用或已归属当前账号。
   2. 在 GitHub 仓库中创建名为 `npm` 的 Environment（建议开启审核保护）。
