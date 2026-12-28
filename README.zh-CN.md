@@ -51,7 +51,7 @@ node bin/railtrace.mjs --config examples/sequence.json --html report.html --json
 | `signals` | `id` 是规则引用的信号名，`column` 对应电压列。用 `thresholdV` 指定电压触发阈值。用 `edge` 指定上升沿 `rising`（默认）或下降沿 `falling`。可用 `rearmThresholdV` 设置迟滞恢复阈值。用 `holdMs` 指定保持的毫秒数，默认 0。常见的低有效 `RESET_N` 用上升沿检测释放。 |
 | `rules` | `id` 是报告里的规则名。`from` 指定参考信号，`to` 指定目标信号。`order` 要求参考边沿严格早于目标边沿。`delay` 要求两者的时间差落在 `minMs` 与可选的 `maxMs` 之间，包含边界。 |
 
-CSV 需使用共同且严格递增的时间列，至少包含两个采样点。电压列单位为 V，数字使用小数点，支持科学计数法、带引号字段、额外列和 UTF-8 BOM。对于分别导出的单通道示波器 CSV（共享同一时间基准），可直接通过可重复的 `--channel <列名>=<文件.csv>`（或 `--channel <列名>:<源列名>=<文件.csv>`）参数直读合并，例如 `railtrace --config rules.json --channel VIN_5V:CH1=ch1.csv --channel VDD_1V8:CH1=ch2.csv --channel RESET_N:CH1=ch3.csv`，工具会先校验时间轴一致再执行分析。
+CSV 需使用共同且严格递增的时间列，至少包含两个采样点。电压列单位为 V，数字使用小数点，支持科学计数法、带引号字段、额外列和 UTF-8 BOM。对于分别导出的单通道示波器 CSV（共享同一时间基准），可直接通过可重复的 `--channel <列名>=<文件.csv>`（或 `--channel <列名>:<源列名>=<文件.csv>`）参数直读合并，例如 `railtrace --config rules.json --channel VIN_5V:CH1=ch1.csv --channel VDD_1V8:CH1=ch2.csv --channel RESET_N:CH1=ch3.csv`，工具在单位换算前逐行核对时间戳。数值相同的不同写法可以合并，任一采样时刻不一致则拒绝合并。
 
 工具用相邻采样点在线性插值后估算触发时刻。使用单阈值时，信号需在有效侧持续 `holdMs`。配置迟滞时，上升沿的 `rearmThresholdV` 必须低于 `thresholdV`，下降沿则必须高于它。检测器需先观测到一个达到恢复阈值或位于其无效侧的采样点。触发后，信号在迟滞带内的抖动仍计入保持时间，回到恢复阈值时按插值结束本次保持。HTML 同时绘制两个阈值，JSON 记录配置的 `rearmThresholdV`。
 

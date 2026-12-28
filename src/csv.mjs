@@ -55,6 +55,10 @@ function readNumber(value, line, column) {
 }
 
 export function readCapture(source, config) {
+  return parseCapture(source, config);
+}
+
+function parseCapture(source, config, sourceTimes) {
   const { timeColumn, timeFactor, delimiter, skipRows, skipDataRows } = config.csv;
   const rows = records(source.replace(/^\uFEFF/, ''), delimiter);
   for (let i = 0; i < skipRows && !rows.next().done; i++) {
@@ -101,6 +105,7 @@ export function readCapture(source, config) {
     if (elapsedMs.length && (time <= previous || elapsed <= elapsedMs.at(-1))) {
       throw new Error(`CSV line ${line}: time must increase strictly`);
     }
+    sourceTimes?.push(time);
     previous = time;
     timeMs.push(absolute);
     elapsedMs.push(elapsed);
@@ -116,17 +121,12 @@ export function readCapture(source, config) {
 
 function readSingleChannel(source, columnName, csvConfig) {
   const singleConfig = { csv: csvConfig, signals: [{ id: columnName, column: columnName }] };
-  const capture = readCapture(source, singleConfig);
-  return { timeMs: capture.timeMs, elapsedMs: capture.elapsedMs, values: capture.voltages[0] };
-}
-
-function sameTimeBase(reference, candidate) {
-  if (reference.length !== candidate.length) return false;
-  for (let i = 0; i < reference.length; i++) {
-    const scale = Math.max(1, Math.abs(reference[i]), Math.abs(candidate[i]));
-    if (Math.abs(reference[i] - candidate[i]) > 1e-9 * scale) return false;
-  }
-  return true;
+  // Compare parsed values in the common input unit. A relative tolerance on
+  // epoch timestamps can accept seconds of skew, and conversion can round
+  // distinct source samples to the same millisecond value.
+  const sourceTimes = [];
+  const capture = parseCapture(source, singleConfig, sourceTimes);
+  return { timeMs: capture.timeMs, elapsedMs: capture.elapsedMs, sourceTimes, values: capture.voltages[0] };
 }
 
 export function readMultiChannelCapture(channelSources, config) {
@@ -149,8 +149,9 @@ export function readMultiChannelCapture(channelSources, config) {
     const sourceColumn = typeof entry === 'string' ? signal.column : (entry.sourceColumn ?? signal.column);
     const parsed = readSingleChannel(source, sourceColumn, config.csv);
     if (!reference) {
-      reference = { timeMs: parsed.timeMs, elapsedMs: parsed.elapsedMs };
-    } else if (!sameTimeBase(reference.timeMs, parsed.timeMs)) {
+      reference = parsed;
+    } else if (reference.sourceTimes.length !== parsed.sourceTimes.length ||
+      reference.sourceTimes.some((time, i) => time !== parsed.sourceTimes[i])) {
       throw new Error(`channel "${signal.id}" time base does not match the first channel`);
     }
     return parsed.values;

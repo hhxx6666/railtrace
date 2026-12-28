@@ -499,3 +499,25 @@ test('supports CLI --preset override, Keysight split-channel example, and SPICE 
   assert.match(spice.stdout, /PASS pass\.csv · 2\/2 rules passed\nFAIL fail\.csv · 1\/2 rules passed/);
   assert.match(spice.stdout, /Reset release window:.*below 1 ms/);
 });
+
+test('split files must agree on every source timestamp even at Unix epoch scale', () => {
+  const origin = 1760000000000;
+  const channel = times => ({ sourceColumn: 'v', source: 'Time (ms),v\n' + times.map(t => [t, 0].join(',')).join('\n') });
+  const base = [origin, origin + 1, origin + 2];
+  const merge = times => readMultiChannelCapture({
+    VIN_5V: channel(base), VDD_1V8: channel(times), RESET_N: channel(base),
+  }, config);
+  assert.deepEqual(merge(base.map(t => t.toExponential())).elapsedMs, [0, 1, 2]);
+  assert.throws(() => merge(base.map(t => t + 1000)), /time base does not match/);
+  assert.throws(() => merge([origin, origin + 1.25, origin + 2]), /time base does not match/);
+});
+
+test('split time validation runs before rounding seconds to absolute milliseconds', () => {
+  const t = 1800000000.000005;
+  const step = 2 ** -22;
+  assert.equal(t * 1000, (t + step) * 1000);
+  const channel = start => ({ sourceColumn: 'v', source: ['Time (ms),v', [start, 0], [t + 2 * step, 1]].join('\n') });
+  assert.throws(() => readMultiChannelCapture({
+    VIN_5V: channel(t), VDD_1V8: channel(t + step), RESET_N: channel(t),
+  }, { ...config, csv: { ...config.csv, timeFactor: 1000 } }), /time base does not match/);
+});
