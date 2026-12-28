@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+- Split-channel merges now compare the parsed timestamps in the source unit, row by row, before any conversion to milliseconds. A relative tolerance on epoch-scale values could accept seconds of skew, and converting first could round two different samples to the same millisecond; both cases are rejected with `time base does not match`. Different decimal spellings of the same number (for example `1.0` and `1.000`) are still accepted.
+- Added two regression tests: split files at Unix epoch scale with a one-second and a quarter-millisecond mismatch, and a column that only collides after seconds-to-milliseconds rounding.
+
 ## 0.4.0
 
 - Add `railtrace demo`: writes a self-contained pass/fail capture pair, `sequence.json`, and an interactive HTML report into `railtrace-demo/`, so a first run needs no sample files — which matters because the npm package deliberately ships no examples.
